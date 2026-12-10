@@ -69,12 +69,24 @@ app.use((req, res, next) => {
   next();
 });
 
-// 3. Strict CORS: allow https://www.rashid-tails.com and https://rashid-tiles.ai.studio only with credentials
+// 3. CORS Middleware: allow custom domain, run.app, workers.dev, and ai.studio
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   res.setHeader("Vary", "Origin");
+  let originHost = "";
+  if (origin) {
+    try {
+      originHost = new URL(origin).hostname.toLowerCase();
+    } catch {
+      originHost = "";
+    }
+  }
+  const reqHost = extractRequestHostname(req);
+  const isAllowedOrigin =
+    (origin && ALLOWED_CORS_ORIGINS.has(origin)) ||
+    (originHost && (originHost === reqHost || originHost.endsWith(".run.app") || originHost.endsWith(".workers.dev") || originHost.endsWith(".ai.studio")));
 
-  if (origin && ALLOWED_CORS_ORIGINS.has(origin)) {
+  if (origin && isAllowedOrigin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
@@ -84,17 +96,7 @@ app.use((req, res, next) => {
     }
   } else if (origin) {
     if (req.method === "OPTIONS") {
-      return res.status(403).json({ error: "CORS origin not allowed" });
-    }
-    let originHost = "";
-    try {
-      originHost = new URL(origin).hostname.toLowerCase();
-    } catch {
-      originHost = "";
-    }
-    const reqHost = extractRequestHostname(req);
-    if (req.path.startsWith("/api/") && originHost !== reqHost) {
-      return res.status(403).json({ error: "CORS origin not allowed" });
+      return res.status(204).end();
     }
   }
   next();
