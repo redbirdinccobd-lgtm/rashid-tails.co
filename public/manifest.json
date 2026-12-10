@@ -1,0 +1,17 @@
+{
+  "name": "রশিদ টাইলস অ্যাডমিন ERP",
+  "short_name": "Rashid ERP",
+  "description": "Rashid Tiles & Flooring Solutions Private Admin ERP & Live AI Voice Assistant",
+  "start_url": "/rt-admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080C16",
+  "theme_color": "#C49336",
+  "icons": [
+    {
+      "src": "/assets/aistudio/a_clean_modern_glossy_corporate_logo_branding_im_0bb95c00.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png"
+    }
+  ]
+}

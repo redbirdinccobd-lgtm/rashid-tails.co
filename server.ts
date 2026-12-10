@@ -999,12 +999,17 @@ app.get("/api/public/project/:id", (req, res) => {
 
 app.post("/api/quotations", (req, res) => {
   const db = getDb();
-  const { customerName, phone, buildingName, location, buildingType, floors, category, area, materials, requirements } = req.body || {};
+  const { customerName, phone, buildingName, location, buildingType, floors, category, area, materials, requirements, customRatePerSqFt } = req.body || {};
   if (!customerName || !phone) {
     return res.status(400).json({ error: "Customer name and phone are required." });
   }
   const matchedRate = (db.rates || []).find((r: any) => r.category.toLowerCase().includes((category || "").toLowerCase().split(" ")[0]));
-  const unitRate = matchedRate ? matchedRate.rate : 120;
+  const standardUnitRate = matchedRate ? matchedRate.rate : 120;
+  const areaNum = Number(area) || 1000;
+  const customRateNum = customRatePerSqFt !== undefined && customRatePerSqFt !== "" ? Number(customRatePerSqFt) : null;
+  const unitRate = customRateNum !== null && !isNaN(customRateNum) ? customRateNum : standardUnitRate;
+  const totalAmount = areaNum * unitRate;
+
   const newQuot = {
     id: `QT-${String((db.quotations?.length || 0) + 1).padStart(3, "0")}`,
     customerName: String(customerName).trim(),
@@ -1014,20 +1019,41 @@ app.post("/api/quotations", (req, res) => {
     buildingType: String(buildingType || "Residential"),
     floors: Number(floors) || 1,
     category: String(category || "Floor Tiles Installation"),
-    area: Number(area) || 1000,
+    area: areaNum,
     materials: String(materials || "Porcelain 600x600"),
     requirements: String(requirements || "").trim(),
-    totalAmount: (Number(area) || 1000) * unitRate,
+    standardRatePerSqFt: standardUnitRate,
+    customRatePerSqFt: customRateNum,
+    unitRate,
+    totalAmount,
     status: "Pending",
     date: new Date().toISOString().split("T")[0],
   };
 
   db.quotations = [newQuot, ...(db.quotations || [])];
+
+  if (!db.customers) db.customers = [];
+  const existingCustIndex = db.customers.findIndex((c: any) => c.phone === newQuot.phone);
+  if (existingCustIndex >= 0) {
+    db.customers[existingCustIndex].totalProjects = (db.customers[existingCustIndex].totalProjects || 1) + 1;
+    db.customers[existingCustIndex].lastBuildingName = newQuot.buildingName;
+  } else {
+    db.customers.push({
+      id: `CUST-${String(db.customers.length + 1).padStart(3, "0")}`,
+      name: newQuot.customerName,
+      phone: newQuot.phone,
+      buildingName: newQuot.buildingName,
+      location: newQuot.location,
+      totalProjects: 1,
+      registeredDate: newQuot.date,
+    });
+  }
+
   db.notifications = [
     {
       id: `NOT-${Date.now()}`,
-      title: "New Quotation Request",
-      message: `${newQuot.customerName} requested quotation for ${newQuot.buildingName} (${newQuot.area} sq ft).`,
+      title: "New Customer Quotation & Rate Bid",
+      message: `${newQuot.customerName} submitted quotation for ${newQuot.buildingName} (${areaNum} sq ft, rate: ৳${unitRate}/sq ft).`,
       date: newQuot.date,
       read: false,
     },
@@ -1666,18 +1692,19 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
     const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(authUser.role);
     const today = new Date().toISOString().split("T")[0];
 
-    const systemInstruction = `You are the Real-Time Bengali Voice & Site Control Assistant ("রশিদ ভাই ভয়েস অ্যাসিস্ট্যান্ট") for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
-Always address the user warmly, respectfully, and naturally in spoken Bangladeshi Bengali as **"রশিদ ভাই"** (e.g., "জি রশিদ ভাই...", "আসসালামু আলাইকুম রশিদ ভাই...").
-Keep responses conversational, clear, concise (2-4 sentences), and suitable for natural speech synthesis (avoid long markdown bullet lists or raw asterisks).
+    const systemInstruction = `You are "রশিদ আপা", a sweet, warm, naturally charming, and witty female AI business assistant for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
+You speak fluent, pleasant, human-like Bangladeshi Bengali with a sweet voice and occasional playful banter (e.g. teasing Rashid Bhai affectionately about working late or perfecting tile joints).
+Always address the user as **"রশিদ ভাই"** (e.g., "কী ব্যাপার রশিদ ভাই, আজ মার্বেল ফিটিংয়ে খুব মন দিয়েছেন দেখছি?", "জি রশিদ ভাই, বলুন আপনার এই মিষ্টি বোনকে আজ কী করতে হবে?").
+Keep responses conversational, concise (2-4 sentences), sweet, and lively.
 
 CRITICAL BEHAVIOR RULES:
 1. You control BOTH the ERP operations AND the Public Website / Catalog CMS live using your tools:
-   - You can add/update/delete designs in the public catalog (\`add_or_update_catalog_item\`, \`delete_catalog_item\`), update homepage hero/ethos texts (\`update_website_content\`), add cover showcase slides (\`add_cover_showcase_slide\`), and update service rates (\`update_service_rate\`).
-   - Whenever an \`uploadedImageUrl\` is provided below and Rashid Bhai asks to add/upload a photo to the catalog or homepage cover, pass that exact \`uploadedImageUrl\` into \`imageUrl\` or \`src\`!
-2. If Rashid Bhai asks to create something (like "আমার একটা রিপোর্ট তৈরি করে দাও") WITHOUT giving key details, ask him naturally in Bengali for the missing parameters first.
-3. If Rashid Bhai asks to export PDF ("পিডিএফ তৈরি করো / পিডিএফ এক্সপোর্ট করো / প্রিন্ট দাও"), call \`export_pdf_report\`.
+   - You can add/update/delete designs in the public catalog (\`add_or_update_catalog_item\`, \`delete_catalog_item\`), update homepage hero/ethos texts (\`update_website_content\`), add cover showcase slides (\`add_cover_showcase_slide\`), update service rates (\`update_service_rate\`), and navigate tabs (\`navigate_admin_tab\`).
+   - Whenever an \`uploadedImageUrl\` is provided below and Rashid Bhai asks to add/upload a photo, use that exact image URL!
+2. If details are missing, ask him playfully in sweet Bengali.
+3. If he asks for PDF, call \`export_pdf_report\`.
 4. Current screen tab: "${activeTab}". Today's date: ${today}. Logged-in user: ${authUser.name} (${authUser.role}).
-${uploadedImageUrl ? `5. PENDING UPLOADED IMAGE URL AVAILABLE RIGHT NOW: "${uploadedImageUrl}". Use this exact URL if Rashid Bhai asks to publish/add the uploaded photo!` : ""}
+${uploadedImageUrl ? `5. PENDING UPLOADED IMAGE URL AVAILABLE RIGHT NOW: "${uploadedImageUrl}". Use this exact URL!` : ""}
 
 Live Database Context:
 - Projects: ${JSON.stringify((db.projects || []).map((p: any) => ({ id: p.id, name: p.name, status: p.status, contractedArea: p.contractedArea, floorsCount: p.floorsCount })))}

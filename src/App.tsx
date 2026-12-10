@@ -405,6 +405,7 @@ function PublicBusinessSite({
     category: "Floor Tiles Installation",
     area: 2500,
     materials: "Porcelain 600x600",
+    customRatePerSqFt: "",
     requirements: ""
   });
   const [submittingQuote, setSubmittingQuote] = useState(false);
@@ -457,6 +458,7 @@ function PublicBusinessSite({
           category: "Floor Tiles Installation",
           area: 2500,
           materials: "Porcelain 600x600",
+          customRatePerSqFt: "",
           requirements: ""
         });
       }
@@ -1902,6 +1904,25 @@ function PublicBusinessSite({
                       className="w-full px-3 py-2.5 bg-[#091120] border border-white/15 rounded-lg text-sm text-white"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                    {lang === "bn" ? "আপনার প্রস্তাবিত রেট / বিড (প্রতি বর্গফুট ৳, ঐচ্ছিক)" : "Your Proposed Rate / Bid (Per Sq. Ft. ৳, Optional)"}
+                  </label>
+                  <input
+                    type="number"
+                    min={50}
+                    value={quotationForm.customRatePerSqFt}
+                    onChange={e => setQuotationForm({ ...quotationForm, customRatePerSqFt: e.target.value })}
+                    placeholder={lang === "bn" ? "যেমন: বাজার দরের চেয়ে কম বা বেশি রেট প্রস্তাব করতে পারেন..." : "e.g. Propose your desired rate per sq ft..."}
+                    className="w-full px-3 py-2.5 bg-[#091120] border border-white/15 rounded-lg text-sm text-white focus:border-[#C49336] focus:outline-none tabular-nums"
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {lang === "bn"
+                      ? "* নির্দিষ্ট না করলে আমাদের বর্তমান স্ট্যান্ডার্ড বাজার দর প্রযোজ্য হবে।"
+                      : "* If left blank, standard current market rate will apply."}
+                  </p>
                 </div>
 
                 <div>
