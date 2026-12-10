@@ -3,6 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function() {
+        try {
+          var _nativeFetch = window.fetch;
+          var _currentFetch = function() {
+            var fn = _nativeFetch || window.fetch;
+            return fn.apply(window, arguments);
+          };
+          Object.defineProperty(window, 'fetch', {
+            get: function() {
+              return _currentFetch;
+            },
+            set: function(fn) {
+              _currentFetch = fn;
+            },
+            configurable: true,
+            enumerable: true
+          });
+        } catch (_) {}
+      })();
+    </script>
     <title>রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস | Rashid Tiles & Flooring Solutions</title>
     <meta name="description" content="রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস - অম্বিকাপুর, ফরিদপুর। টাইলস, মার্বেল, গ্রানাইট ও বিল্ডিং ফিনিশিং সাবকন্ট্রাক্টর এবং ডিজিটাল বিজনেস প্ল্যাটফর্ম।" />
     <link rel="canonical" href="https://www.rashid-tails.com/" />
