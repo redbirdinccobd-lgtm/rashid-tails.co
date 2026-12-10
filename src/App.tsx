@@ -4138,34 +4138,113 @@ function PrivateAdminPortal({
             </div>
           </div>
 
-          <nav className="space-y-1 text-xs">
-            {[
-              { id: "overview", label: "ড্যাশবোর্ড ওভারভিউ", icon: Layers },
-              { id: "catalog_cms", label: "ক্যাটালগ ও সাইট CMS", icon: LayoutGrid },
-              { id: "employees", label: "কর্মী ও আইডি কার্ড", icon: Users },
-              { id: "attendance", label: "হাজিরা ও পে-রোল", icon: CalendarCheck },
-              { id: "projects", label: "প্রজেক্ট ও ফ্লোর ট্র্যাকিং", icon: Building2 },
-              { id: "reports", label: "দৈনিক কাজের রিপোর্ট", icon: FileText },
-              { id: "quotations", label: "রেট ও কোটেশন", icon: Calculator },
-              { id: "accounts", label: "অ্যাকাউন্টস ও লেজার", icon: DollarSign },
-              { id: "documents", label: "ডকুমেন্ট ভল্ট", icon: FileSpreadsheet },
-              { id: "ai", label: "রশিদ এআই অ্যাসিস্ট্যান্ট", icon: Bot },
-              { id: "urls", label: "কাস্টম ইউআরএল ও ডিপ্লয়", icon: Link2 },
-              { id: "owner", label: "মালিকের প্রোফাইল ও অডিট", icon: ShieldCheck }
-            ].map(item => (
-              <button
-                key={item.id}
-                onClick={() => setAdminTab(item.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left transition-colors ${
-                  adminTab === item.id
-                    ? "bg-[#C49336] text-[#090E1A] font-bold"
-                    : "text-slate-300 hover:bg-white/5"
-                }`}
-              >
-                <item.icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            ))}
+          <nav className="space-y-4 text-xs">
+            <div>
+              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">MAIN</div>
+              <div className="space-y-1">
+                {[
+                  { id: "overview", label: "ড্যাশবোর্ড ওভারভিউ", icon: Layers },
+                  { id: "projects", label: "প্রজেক্ট ও ফ্লোর ট্র্যাকিং", icon: Building2 }
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setAdminTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
+                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">MANAGEMENT</div>
+              <div className="space-y-1">
+                {[
+                  { id: "catalog_cms", label: "ক্যাটালগ ও সাইট CMS", icon: LayoutGrid },
+                  { id: "employees", label: "কর্মী ও আইডি কার্ড", icon: Users },
+                  { id: "attendance", label: "হাজিরা ও পে-রোল", icon: CalendarCheck },
+                  { id: "reports", label: "দৈনিক কাজের রিপোর্ট", icon: FileText }
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setAdminTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
+                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">FINANCE</div>
+              <div className="space-y-1">
+                {[
+                  { id: "quotations", label: "রেট ও কোটেশন", icon: Calculator },
+                  { id: "accounts", label: "অ্যাকাউন্টস ও লেজার", icon: DollarSign }
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setAdminTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
+                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">DOCUMENTS</div>
+              <div className="space-y-1">
+                {[
+                  { id: "documents", label: "ডকুমেন্ট ভল্ট", icon: FileSpreadsheet }
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setAdminTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
+                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">AI & SETTINGS</div>
+              <div className="space-y-1">
+                {[
+                  { id: "ai", label: "রশিদ এআই অ্যাসিস্ট্যান্ট", icon: Bot },
+                  { id: "urls", label: "কাস্টম ইউআরএল ও ডিপ্লয়", icon: Link2 },
+                  { id: "owner", label: "মালিকের প্রোফাইল ও অডিট", icon: ShieldCheck }
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setAdminTab(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
+                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    <item.icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </nav>
         </div>
 
@@ -5100,34 +5179,41 @@ gcloud run deploy rashid-tiles-platform \\
         )}
       </main>
 
-      {/* FLOATING REAL-TIME BENGALI VOICE AGENT DOCK ("রশিদ ভাই") */}
+      {/* CHATGPT-STYLE AI VOICE ASSISTANT HUD ("রশিদ এআই ভয়েস মোড") */}
       {!voiceDockOpen && (
         <button
           type="button"
           onClick={activateVoiceAgent}
-          aria-label="Open Rashid Bhai Voice Agent"
-          className="no-print fixed bottom-5 right-5 z-40 px-4 py-3 rounded-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs flex items-center gap-2 shadow-2xl border border-[#D9B66F]/60 transition-transform hover:scale-105"
+          aria-label="Open Rashid AI Voice Assistant"
+          className="no-print fixed bottom-6 right-6 z-40 px-5 py-4 rounded-full bg-gradient-to-r from-emerald-600 to-[#C49336] hover:from-emerald-500 hover:to-[#D9B66F] text-white font-bold text-xs flex items-center gap-2.5 shadow-[0_10px_35px_rgba(16,185,129,0.4)] border-2 border-[#D9B66F]/80 transition-all hover:scale-110 animate-bounce"
         >
-          <Mic className="w-4 h-4 text-[#D9B66F]" />
-          <span>রশিদ ভাই ভয়েস এজেন্ট</span>
+          <div className="relative flex items-center justify-center">
+            <span className="absolute -inset-1 rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
+            <Mic className="w-5 h-5 text-white relative z-10" />
+          </div>
+          <span className="tracking-wide">রশিদ এআই ভয়েস মোড</span>
         </button>
       )}
 
       {voiceDockOpen && (
-        <div className="no-print fixed bottom-4 right-4 z-50 w-[94vw] max-w-md bg-[#0A1324]/95 backdrop-blur-xl border border-[#D9B66F]/55 rounded-2xl shadow-[0_24px_70px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden">
-          <div className="px-4 py-3 bg-gradient-to-r from-[#102B4E] to-[#350D19] border-b border-[#D9B66F]/30 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center border ${voiceListening ? "bg-emerald-600 border-emerald-300 animate-pulse" : "bg-[#C49336]/20 border-[#D9B66F]/60"}`}>
-                <Mic className="w-4 h-4 text-white" />
+        <div className="no-print fixed inset-0 md:inset-auto md:bottom-6 md:right-6 z-50 md:w-[460px] md:h-[620px] w-full h-full bg-[#070D19]/98 md:bg-[#070D19]/95 backdrop-blur-2xl md:border md:border-[#D9B66F]/60 md:rounded-3xl shadow-[0_30px_90px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="px-5 py-4 bg-gradient-to-r from-[#102B4E] via-[#1A0C16] to-[#0A1324] border-b border-[#D9B66F]/30 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${voiceListening ? "bg-emerald-600 border-emerald-300 animate-pulse" : voiceSpeaking ? "bg-[#C49336] border-white animate-spin" : "bg-[#102B4E] border-[#D9B66F]"}`}>
+                  <Bot className="w-5 h-5 text-white" />
+                </div>
+                <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-[#0A1324] rounded-full"></span>
               </div>
               <div>
-                <div className="text-xs font-bold text-white">রশিদ ভাই লাইভ ভয়েস এজেন্ট</div>
-                <div className="text-[10px] text-[#D9B66F]">
-                  {voiceListening ? "শুনছি... বাংলায় বলুন" : voiceThinking ? "নির্দেশ কার্যকর হচ্ছে..." : voiceSpeaking ? "কথা বলছে..." : "কথা বলে যেকোনো ERP কাজ করুন"}
+                <div className="text-sm font-bold text-white">রশিদ এআই অ্যাসিস্ট্যান্ট (Voice Mode)</div>
+                <div className="text-[11px] text-[#D9B66F] font-mono-tabular">
+                  {voiceListening ? "🎙️ শুনছি... বাংলায় বলুন" : voiceThinking ? "⚡ নির্দেশ কার্যকর হচ্ছে..." : voiceSpeaking ? "🔊 কথা বলছে..." : "✨ ChatGPT Voice Mode সক্রিয়"}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -5138,9 +5224,9 @@ gcloud run deploy rashid-tiles-platform \\
                   }
                 }}
                 title={voiceMuted ? "Unmute Voice" : "Mute Voice"}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200"
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
               >
-                {voiceMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#D9B66F]" />}
+                {voiceMuted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4 text-[#D9B66F]" />}
               </button>
               <button
                 type="button"
@@ -5148,60 +5234,82 @@ gcloud run deploy rashid-tiles-platform \\
                   stopListening();
                   setVoiceDockOpen(false);
                 }}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200"
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="p-3.5 max-h-64 overflow-y-auto space-y-2.5 text-xs">
+          {/* Center ChatGPT-Style Animated Orb & Waveform */}
+          <div className="py-6 px-4 bg-gradient-to-b from-[#0A1324] to-[#040810] flex flex-col items-center justify-center border-b border-white/10 relative">
+            <div className="relative flex items-center justify-center">
+              {/* Outer pulsing rings */}
+              <div className={`absolute w-36 h-36 rounded-full transition-all duration-700 ${voiceListening ? "bg-emerald-500/20 animate-ping scale-125" : voiceSpeaking ? "bg-[#C49336]/30 animate-pulse scale-110" : "bg-blue-500/10 scale-100"}`}></div>
+              <div className="absolute w-28 h-28 rounded-full bg-gradient-to-r from-emerald-500/30 to-[#C49336]/30 animate-spin" style={{ animationDuration: "12s" }}></div>
+              
+              {/* Central Glowing Orb */}
+              <div className={`w-20 h-20 rounded-full shadow-[0_0_40px_rgba(196,147,54,0.6)] flex items-center justify-center bg-gradient-to-br from-[#D9B66F] via-emerald-600 to-[#102B4E] border-2 border-white/40 transition-transform ${voiceListening ? "scale-110" : "scale-100"}`}>
+                <Mic className={`w-8 h-8 text-white ${voiceListening ? "animate-bounce" : ""}`} />
+              </div>
+            </div>
+
+            <div className="mt-4 text-center">
+              <div className="text-xs font-semibold text-slate-200">
+                {voiceListening ? "আপনার কথা শুনছি..." : voiceSpeaking ? "রশিদ আপা উত্তর দিচ্ছেন..." : "যেকোনো বিষয়ে কথা বলুন বা নিচে বলুন"}
+              </div>
+              {voiceLiveTranscript && (
+                <div className="text-xs text-[#D9B66F] italic mt-1 max-w-xs truncate">
+                  “{voiceLiveTranscript}”
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Conversation Transcript History */}
+          <div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs bg-[#050A14]">
             {voiceMessages.map((m, idx) => (
               <div key={idx} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
                 <div
-                  className={`max-w-[88%] px-3 py-2 rounded-xl leading-relaxed ${
+                  className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl leading-relaxed shadow ${
                     m.role === "user"
-                      ? "bg-[#C49336] text-[#090E1A] font-semibold"
-                      : "bg-[#0F1B33] text-slate-100 border border-white/10"
+                      ? "bg-[#C49336] text-[#090E1A] font-semibold rounded-br-none"
+                      : "bg-[#0F1B33] text-slate-100 border border-white/10 rounded-bl-none"
                   }`}
                 >
                   {m.text}
                 </div>
                 {m.actions && m.actions.length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-1">
+                  <div className="mt-1.5 flex flex-wrap gap-1">
                     {m.actions.map((act, i) => (
-                      <span key={i} className="text-[10px] font-mono-tabular px-2 py-0.5 rounded bg-emerald-950/90 border border-emerald-600/40 text-emerald-300">
-                        {act}
+                      <span key={i} className="text-[10px] font-mono-tabular px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-600/40 text-emerald-300">
+                        ⚡ {act}
                       </span>
                     ))}
                   </div>
                 )}
               </div>
             ))}
-            {voiceLiveTranscript && (
-              <div className="text-right text-[11px] italic text-[#D9B66F]">
-                “{voiceLiveTranscript}”
-              </div>
-            )}
             {voiceStatusNote && (
-              <div className="text-[11px] text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-lg p-2">
+              <div className="text-[11px] text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-xl p-2.5">
                 {voiceStatusNote}
               </div>
             )}
           </div>
 
-          {/* Quick Tap Voice Prompts */}
-          <div className="px-3.5 pb-2 flex flex-wrap gap-1.5">
+          {/* Quick Tap Voice Suggestions */}
+          <div className="px-4 py-2 bg-[#08101F] border-t border-white/10 flex flex-wrap gap-1.5">
             {[
               "আজকের কাজের রিপোর্ট তৈরি করো",
               "ক্যাটালগ ও সাইট সিএমএস খোলো",
-              "এই পেজটা PDF এক্সপোর্ট করো"
+              "এই পেজটা PDF এক্সপোর্ট করো",
+              "চলমান প্রজেক্ট দেখাও"
             ].map(cmd => (
               <button
                 key={cmd}
                 type="button"
                 onClick={() => sendVoiceCommand(cmd)}
-                className="text-[10px] px-2 py-1 rounded bg-[#102B4E]/80 hover:bg-[#173B6B] border border-white/10 text-slate-200 transition-colors"
+                className="text-[10px] px-2.5 py-1 rounded-full bg-[#102B4E]/90 hover:bg-[#173B6B] border border-white/10 text-slate-200 transition-colors"
               >
                 {cmd}
               </button>
@@ -5209,18 +5317,19 @@ gcloud run deploy rashid-tiles-platform \\
           </div>
 
           {pendingVoiceImageUrl && (
-            <div className="mx-3 mb-2 p-2 rounded-lg bg-[#102B4E]/80 border border-[#D9B66F]/50 flex items-center justify-between gap-2 text-[11px]">
-              <div className="flex items-center gap-2 min-w-0">
-                <img src={pendingVoiceImageUrl} alt="Attached" className="w-9 h-7 object-cover rounded border border-[#C49336]" />
-                <span className="text-[#D9B66F] font-semibold truncate">ছবি প্রস্তুত — এজেন্টকে নির্দেশ দিন</span>
+            <div className="mx-3 mb-2 p-2.5 rounded-xl bg-[#102B4E] border border-[#D9B66F]/60 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img src={pendingVoiceImageUrl} alt="Attached" className="w-10 h-8 object-cover rounded-lg border border-[#C49336]" />
+                <span className="text-[#D9B66F] font-semibold truncate">ছবি সংযুক্ত আছে — নির্দেশ দিন</span>
               </div>
               <button type="button" onClick={() => setPendingVoiceImageUrl("")} className="text-slate-300 hover:text-white">
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           )}
 
-          <div className="p-3 border-t border-white/10 bg-[#070D19] space-y-2">
+          {/* Bottom Control Bar */}
+          <div className="p-4 border-t border-white/10 bg-[#070D19] space-y-3">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -5229,27 +5338,28 @@ gcloud run deploy rashid-tiles-platform \\
                   onChange={e => setAutoListen(e.target.checked)}
                   className="accent-[#C49336]"
                 />
-                <span>উত্তর শেষে স্বয়ংক্রিয় মাইক চালু রাখুন</span>
+                <span>স্বয়ংক্রিয় মাইক চালু রাখুন</span>
               </label>
 
-              <label className="inline-flex items-center gap-1 cursor-pointer text-[#D9B66F] hover:text-white font-semibold">
-                <ImagePlus className="w-3.5 h-3.5" />
-                <span>{voiceImageUploading ? "আপলোড হচ্ছে..." : "ছবি যুক্ত করুন"}</span>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#D9B66F] hover:text-white font-semibold">
+                <ImagePlus className="w-4 h-4" />
+                <span>{voiceImageUploading ? "আপলোড হচ্ছে..." : "ছবি যোগ করুন"}</span>
                 <input type="file" accept="image/*" onChange={handleVoiceImageSelect} className="hidden" />
               </label>
             </div>
-            <div className="flex items-center gap-2">
+
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => (voiceListening ? stopListening() : startListening())}
-                className={`px-3 py-2.5 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+                className={`px-4 py-3 rounded-2xl font-bold text-xs inline-flex items-center gap-2 shrink-0 transition-transform hover:scale-105 shadow-lg ${
                   voiceListening
-                    ? "bg-red-600 hover:bg-red-500 text-white animate-pulse"
-                    : "bg-emerald-700 hover:bg-emerald-600 text-white"
+                    ? "bg-red-600 hover:bg-red-500 text-white animate-pulse border border-red-300"
+                    : "bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-300/40"
                 }`}
               >
                 {voiceListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                <span>{voiceListening ? "থামান" : "বলুন"}</span>
+                <span>{voiceListening ? "শোনা বন্ধ করুন" : "কথা বলুন"}</span>
               </button>
 
               <form
@@ -5257,20 +5367,20 @@ gcloud run deploy rashid-tiles-platform \\
                   e.preventDefault();
                   sendVoiceCommand(voiceInputText);
                 }}
-                className="flex-1 flex gap-1.5"
+                className="flex-1 flex gap-2"
               >
                 <input
                   type="text"
                   value={voiceInputText}
                   onChange={e => setVoiceInputText(e.target.value)}
-                  placeholder="কথা বলুন বা লিখুন..."
-                  className="flex-1 px-3 py-2 bg-[#0E182B] border border-white/15 rounded-xl text-xs text-white focus:border-[#C49336] focus:outline-none"
+                  placeholder="এখানে লিখে বা বলের নির্দেশ দিন..."
+                  className="flex-1 px-3.5 py-2.5 bg-[#0E182B] border border-white/15 rounded-2xl text-xs text-white focus:border-[#C49336] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!voiceInputText.trim() || voiceThinking}
-                  aria-label="Send command"
-                  className="p-2 rounded-xl bg-[#C49336] hover:bg-[#D9B66F] disabled:opacity-40 text-[#090E1A]"
+                  aria-label="Send message"
+                  className="p-3 rounded-2xl bg-[#C49336] hover:bg-[#D9B66F] disabled:opacity-40 text-[#090E1A] shadow"
                 >
                   <Send className="w-4 h-4" />
                 </button>
