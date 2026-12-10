@@ -884,7 +884,7 @@ app.get(/^\/google([a-zA-Z0-9]+)\.html$/, (req, res) => {
     return res.status(200).type("text/html; charset=utf-8").send(`google-site-verification: ${requestedFile}`);
   }
 
-  const staticDirs = [path.resolve(__dirname, "public"), path.resolve(__dirname, "dist")];
+  const staticDirs = [path.resolve(__dirname, "public"), path.resolve(__dirname, "dist"), __dirname];
   for (const baseDir of staticDirs) {
     const resolved = path.resolve(baseDir, requestedFile);
     if (resolved.startsWith(baseDir + path.sep) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
