@@ -49,8 +49,11 @@ function extractRequestHostname(req: express.Request): string {
 const app = express();
 app.set("trust proxy", true);
 
-// 1. Security Headers
-app.use((_req, res, next) => {
+// 1. Security Headers & HSTS
+app.use((req, res, next) => {
+  if (process.env.FORCE_HTTPS === "true" || process.env.NODE_ENV === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  }
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   next();
@@ -60,12 +63,13 @@ app.use((_req, res, next) => {
 app.use((req, res, next) => {
   const hostname = extractRequestHostname(req);
   if (hostname === APEX_HOST) {
+    const proto = req.headers["x-forwarded-proto"] || "https";
     return res.redirect(301, `${APP_BASE_URL}${req.originalUrl}`);
   }
   next();
 });
 
-// 3. Strict CORS: allow https://www.rashid-tails.com and https://rashid-tiles.ai.studio only
+// 3. Strict CORS: allow https://www.rashid-tails.com and https://rashid-tiles.ai.studio only with credentials
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   res.setHeader("Vary", "Origin");
@@ -95,6 +99,20 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// 4. Helper for setting production cookies with Domain=.rashid-tails.com, Secure, SameSite=Lax
+function setAuthCookie(res: express.Response, name: string, value: string, maxAgeMs = 12 * 60 * 60 * 1000) {
+  const cookieDomain = process.env.COOKIE_DOMAIN || ".rashid-tails.com";
+  const isProd = process.env.NODE_ENV === "production";
+  res.cookie(name, value, {
+    maxAge: maxAgeMs,
+    httpOnly: true,
+    secure: isProd || process.env.FORCE_HTTPS === "true",
+    sameSite: "lax",
+    domain: cookieDomain,
+    path: "/",
+  });
+}
 
 app.use(express.json({ limit: "25mb" }));
 
@@ -758,6 +776,10 @@ async function renderStandaloneOwnerHtml(_req: express.Request, res: express.Res
 }
 
 app.get(["/owner.html", "/rashid.html"], renderStandaloneOwnerHtml);
+
+app.get("/healthz", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
 
 app.get("/api/health", (_req, res) => {
   res.json({
