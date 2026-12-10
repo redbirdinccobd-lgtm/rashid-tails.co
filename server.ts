@@ -17,18 +17,19 @@ const __dirname = path.dirname(__filename);
 // ==========================================
 // PRODUCTION DOMAIN, CANONICAL HOST & CORS
 // ==========================================
-const APP_BASE_URL = (process.env.APP_BASE_URL || "https://www.rashid-tails.com").replace(/\/+$/, "");
+const FREE_AI_STUDIO_URL = "https://ais-pre-lxu2d3mahgvg2tn575fses-258896307359.asia-southeast1.run.app";
+const APP_BASE_URL = (process.env.APP_BASE_URL || FREE_AI_STUDIO_URL).replace(/\/+$/, "");
 const CANONICAL_HOST = (
   process.env.CANONICAL_HOST ||
   (() => {
     try {
       return new URL(APP_BASE_URL).host;
     } catch {
-      return "www.rashid-tails.com";
+      return "ais-pre-lxu2d3mahgvg2tn575fses-258896307359.asia-southeast1.run.app";
     }
   })()
 ).toLowerCase();
-const APEX_HOST = CANONICAL_HOST.startsWith("www.") ? CANONICAL_HOST.slice(4) : "rashid-tails.com";
+const APEX_HOST = "rashid-tails.com";
 const PREVIEW_ORIGIN = "https://rashid-tiles.ai.studio";
 const OAUTH_REDIRECT_URI = `${APP_BASE_URL}/__/auth/handler`;
 const AUTHORIZED_DOMAINS = [CANONICAL_HOST, APEX_HOST, "rashid-tiles.ai.studio"];
@@ -36,7 +37,19 @@ const ALLOWED_CORS_ORIGINS = new Set<string>([
   APP_BASE_URL,
   "https://www.rashid-tails.com",
   PREVIEW_ORIGIN,
+  FREE_AI_STUDIO_URL,
 ]);
+
+function getEffectiveBaseUrl(req?: express.Request): string {
+  if (req) {
+    const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
+    const host = extractRequestHostname(req);
+    if (host && (host.includes(".run.app") || host.includes(".ai.studio") || host.includes(".workers.dev"))) {
+      return `${proto}://${host}`;
+    }
+  }
+  return APP_BASE_URL;
+}
 
 function extractRequestHostname(req: express.Request): string {
   const rawHost = String(req.headers["x-forwarded-host"] || req.headers.host || "")
@@ -934,7 +947,7 @@ app.all(/^\/__\/auth(\/.*)?$/, async (req, res) => {
 // ==========================================
 // PUBLIC ENDPOINTS (NO CONFIDENTIAL DATA)
 // ==========================================
-app.get("/api/public", (_req, res) => {
+app.get("/api/public", (req, res) => {
   const db = getDb();
   const publicProjects = (db.projects || []).map((p: any) => ({
     id: p.id,
@@ -952,9 +965,10 @@ app.get("/api/public", (_req, res) => {
       completedArea: f.completedArea,
     })),
   }));
+  const effectiveBaseUrl = getEffectiveBaseUrl(req);
   res.json({
-    appBaseUrl: APP_BASE_URL,
-    canonicalHost: CANONICAL_HOST,
+    appBaseUrl: effectiveBaseUrl,
+    canonicalHost: (() => { try { return new URL(effectiveBaseUrl).host; } catch { return CANONICAL_HOST; } })(),
     projects: publicProjects,
     rates: db.rates || [],
     shortLinks: db.shortLinks || [],
@@ -2083,9 +2097,10 @@ app.post("/api/voice-transcribe", requireAuth, async (req, res) => {
   }
 });
 
-function injectCanonicalAndOgUrl(html: string, reqPath: string): string {
+function injectCanonicalAndOgUrl(html: string, reqPath: string, req?: express.Request): string {
   const cleanPath = reqPath === "/" ? "/" : `/${reqPath.replace(/^\/+|\/+$/g, "")}`;
-  const canonicalUrl = `${APP_BASE_URL}${cleanPath}`;
+  const baseUrl = getEffectiveBaseUrl(req);
+  const canonicalUrl = `${baseUrl}${cleanPath}`;
   return html
     .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${canonicalUrl}" />`)
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${canonicalUrl}" />`);
@@ -2119,7 +2134,7 @@ async function startServer() {
       try {
         const rawHtml = fs.readFileSync(path.resolve(__dirname, "index.html"), "utf8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        return res.status(200).type("text/html; charset=utf-8").send(injectCanonicalAndOgUrl(transformed, req.path));
+        return res.status(200).type("text/html; charset=utf-8").send(injectCanonicalAndOgUrl(transformed, req.path, req));
       } catch (e) {
         return next(e);
       }
@@ -2131,7 +2146,7 @@ async function startServer() {
     app.use(express.static(distDir, { maxAge: "1d", index: false }));
     app.get("*", (req, res) => {
       const indexHtml = fs.readFileSync(path.resolve(distDir, "index.html"), "utf8");
-      res.status(200).type("text/html; charset=utf-8").send(injectCanonicalAndOgUrl(indexHtml, req.path));
+      res.status(200).type("text/html; charset=utf-8").send(injectCanonicalAndOgUrl(indexHtml, req.path, req));
     });
   }
 

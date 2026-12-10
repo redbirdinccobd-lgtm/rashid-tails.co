@@ -4,8 +4,8 @@
  * to the backend origin server while preserving CORS, OAuth /__/auth/*, ACME, and GSC verification.
  */
 
-const CANONICAL_ORIGIN = "https://www.rashid-tails.com";
-const CANONICAL_HOST = "www.rashid-tails.com";
+const FREE_AI_STUDIO_ORIGIN = "https://ais-pre-lxu2d3mahgvg2tn575fses-258896307359.asia-southeast1.run.app";
+const CANONICAL_ORIGIN = FREE_AI_STUDIO_ORIGIN;
 const APEX_HOST = "rashid-tails.com";
 
 export default {

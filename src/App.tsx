@@ -51,7 +51,11 @@ import {
 
 const OFFICIAL_LOGO = "/assets/aistudio/a_clean_modern_glossy_corporate_logo_branding_im_0bb95c00.png";
 const DEFAULT_OWNER_PHOTO = "/assets/aistudio/file_000000009100821180f0187881aef125_356de7fc.png";
-const CLIENT_APP_BASE_URL = (import.meta.env.VITE_APP_BASE_URL || "https://www.rashid-tails.com").replace(/\/+$/, "");
+const CLIENT_APP_BASE_URL = (
+  typeof window !== "undefined" && window.location?.origin
+    ? window.location.origin
+    : (import.meta.env.VITE_APP_BASE_URL || "https://ais-pre-lxu2d3mahgvg2tn575fses-258896307359.asia-southeast1.run.app")
+).replace(/\/+$/, "");
 
 const REEL_SCENES = [
   {
@@ -411,6 +415,13 @@ function PublicBusinessSite({
   const [submittingQuote, setSubmittingQuote] = useState(false);
   const [quoteResult, setQuoteResult] = useState<any>(null);
   const [quoteError, setQuoteError] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const handleCopyWebsiteLink = () => {
+    const url = CLIENT_APP_BASE_URL || (typeof window !== "undefined" ? window.location.origin : "");
+    navigator.clipboard?.writeText?.(url);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2500);
+  };
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -1975,22 +1986,48 @@ function PublicBusinessSite({
                     <span>{owner.email}</span>
                   </div>
                 </div>
-                <div className="pt-2 flex flex-wrap gap-3">
+                <div className="pt-2 flex flex-wrap gap-2.5">
                   <button
                     onClick={() => navigate("/rashid")}
-                    className="px-4 py-2.5 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
+                    className="px-3.5 py-2.5 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5 transition-colors shadow"
                   >
                     <QrCode className="w-4 h-4" />
-                    <span>মালিকের প্রোফাইল ও QR কোড দেখুন</span>
+                    <span>মালিকের প্রোফাইল ও QR</span>
+                  </button>
+                  <a
+                    href="https://facebook.com/rashidtilesbd"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-2.5 bg-[#1877F2] hover:bg-[#166fe5] text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 transition-colors shadow"
+                  >
+                    <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                    <span>ফেসবুক পেজ</span>
+                  </a>
+                  <a
+                    href="https://www.google.com/maps/search/?api=1&query=Ambikapur+Faridpur+Rashid+Tiles"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-2.5 bg-red-700 hover:bg-red-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 transition-colors shadow"
+                  >
+                    <MapPin className="w-4 h-4 shrink-0" />
+                    <span>গুগল ম্যাপ প্রোফাইল</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyWebsiteLink}
+                    className="px-3.5 py-2.5 bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg border border-emerald-400/40 inline-flex items-center gap-1.5 transition-colors shadow"
+                  >
+                    {copiedLink ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+                    <span>{copiedLink ? "লিংক কপি হয়েছে!" : "শর্ট লিংক কপি করুন"}</span>
                   </button>
                   <a
                     href="/owner.html"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-4 py-2.5 bg-[#102B4E] hover:bg-[#173B6B] text-white text-xs font-semibold rounded-lg border border-white/15 inline-flex items-center gap-1.5"
+                    className="px-3.5 py-2.5 bg-[#102B4E] hover:bg-[#173B6B] text-white text-xs font-semibold rounded-lg border border-white/15 inline-flex items-center gap-1.5 transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5 text-[#D9B66F]" />
-                    <span>HTML কার্ড খুলুন</span>
+                    <span>HTML কার্ড</span>
                   </a>
                 </div>
               </div>
@@ -2059,10 +2096,30 @@ function PublicBusinessSite({
               <button onClick={() => navigate("/contact")} className="hover:text-white">যোগাযোগ</button>
             </div>
           </div>
-          <div className="text-xs text-slate-400 space-y-1.5">
-            <div className="font-semibold text-[#D9B66F]">ঠিকানা ও যোগাযোগ</div>
+          <div className="text-xs text-slate-400 space-y-2">
+            <div className="font-semibold text-[#D9B66F]">ঠিকানা ও সোশ্যাল মিডিয়া</div>
             <div>{owner.address}</div>
             <div className="font-mono-tabular">{owner.phone} · {owner.email}</div>
+            <div className="pt-1 flex flex-wrap gap-2">
+              <a
+                href="https://facebook.com/rashidtilesbd"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1877F2]/90 hover:bg-[#1877F2] text-white rounded text-[11px] font-semibold transition-colors shadow"
+              >
+                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                <span>ফেসবুক পেজ</span>
+              </a>
+              <a
+                href="https://www.google.com/maps/search/?api=1&query=Ambikapur+Faridpur+Rashid+Tiles"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600/90 hover:bg-red-600 text-white rounded text-[11px] font-semibold transition-colors shadow"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>গুগল ম্যাপ প্রোফাইল</span>
+              </a>
+            </div>
           </div>
         </div>
         <div className="max-w-7xl mx-auto px-4 md:px-6 mt-8 pt-4 border-t border-white/5 text-center text-[11px] text-slate-500">
