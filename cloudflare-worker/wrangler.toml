@@ -1,0 +1,17 @@
+name = "rashid-tails-com"
+main = "rashid-tails-com.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+APP_BASE_URL = "https://www.rashid-tails.com"
+CANONICAL_HOST = "www.rashid-tails.com"
+PREVIEW_URL = "https://rashid-tiles.ai.studio"
+
+# Configure in Cloudflare Dashboard / wrangler secret or vars:
+# ORIGIN_URL = "https://<your-backend-origin>"
+# FIREBASE_AUTH_DOMAIN = "<your-firebase-project>.firebaseapp.com"
+
+routes = [
+  { pattern = "www.rashid-tails.com/*", zone_name = "rashid-tails.com" },
+  { pattern = "rashid-tails.com/*", zone_name = "rashid-tails.com" }
+]
