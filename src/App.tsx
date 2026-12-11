@@ -46,8 +46,22 @@ import {
   ImagePlus,
   ZoomIn,
   LayoutGrid,
-  Edit3
+  Edit3,
+  Cloud,
+  LogOut
 } from "lucide-react";
+import {
+  auth,
+  onAuthStateChanged,
+  signInWithGoogle,
+  signOutFirebase,
+  saveQuotationAndCustomerToCloud,
+  fetchMyCloudQuotations,
+  syncAdminRecordsToCloud,
+  isFirebaseAdminUser,
+  ADMIN_EMAIL,
+  type FirebaseUser,
+} from "./firebase";
 
 const OFFICIAL_LOGO = "/assets/aistudio/a_clean_modern_glossy_corporate_logo_branding_im_0bb95c00.png";
 const DEFAULT_OWNER_PHOTO = "/assets/aistudio/file_000000009100821180f0187881aef125_356de7fc.png";
@@ -131,6 +145,17 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [adminDb, setAdminDb] = useState<any>(null);
   const [authChecking, setAuthChecking] = useState(false);
+
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setFirebaseUser(u);
+      setFirebaseAuthReady(true);
+    });
+    return unsub;
+  }, []);
 
   const navigate = useCallback((nextPath: string) => {
     if (window.location.pathname !== nextPath) {
@@ -291,6 +316,8 @@ export default function App() {
         fetchAdminData={fetchAdminData}
         refreshPublic={refreshPublic}
         navigate={navigate}
+        firebaseUser={firebaseUser}
+        firebaseAuthReady={firebaseAuthReady}
       />
     );
   }
@@ -306,6 +333,8 @@ export default function App() {
       sharedQuote={sharedQuote}
       sharedProject={sharedProject}
       sharedLoading={sharedLoading}
+      firebaseUser={firebaseUser}
+      firebaseAuthReady={firebaseAuthReady}
     />
   );
 }
@@ -322,7 +351,9 @@ function PublicBusinessSite({
   loadingPublic,
   sharedQuote,
   sharedProject,
-  sharedLoading
+  sharedLoading,
+  firebaseUser,
+  firebaseAuthReady
 }: any) {
   const [sceneIdx, setSceneIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -332,6 +363,9 @@ function PublicBusinessSite({
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [calcPdfData, setCalcPdfData] = useState<any>(null);
   const [calcPreset, setCalcPreset] = useState<{ workType?: string; materialRate?: number } | null>(null);
+  const [cloudQuotations, setCloudQuotations] = useState<any[]>([]);
+  const [cloudAuthBusy, setCloudAuthBusy] = useState(false);
+  const [cloudQuoteMsg, setCloudQuoteMsg] = useState("");
   const bgWatermarkRef = useRef<HTMLDivElement | null>(null);
   const heroWatermarkRef = useRef<HTMLDivElement | null>(null);
 
@@ -444,9 +478,70 @@ function PublicBusinessSite({
     setProgress(0);
   };
 
+  const loadCloudQuotes = useCallback(async (u: FirebaseUser | null) => {
+    if (!u || !u.emailVerified) {
+      setCloudQuotations([]);
+      return;
+    }
+    try {
+      const list = await fetchMyCloudQuotations(u);
+      setCloudQuotations(list);
+    } catch {
+      // Handled via handleFirestoreError in firebase.ts
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!firebaseAuthReady) return;
+    loadCloudQuotes(firebaseUser);
+  }, [firebaseAuthReady, firebaseUser, loadCloudQuotes]);
+
+  const handleClientGoogleSignIn = async () => {
+    setCloudAuthBusy(true);
+    setCloudQuoteMsg("");
+    try {
+      const user = await signInWithGoogle();
+      setQuotationForm(prev => ({
+        ...prev,
+        customerName: prev.customerName || user.displayName || "",
+      }));
+      await loadCloudQuotes(user);
+      setCloudQuoteMsg(
+        lang === "bn"
+          ? "Google অ্যাকাউন্ট সংযুক্ত হয়েছে — আপনার কোটেশন ক্লাউডে সংরক্ষিত থাকবে।"
+          : "Google account connected — your quotations will sync to Cloud Firestore."
+      );
+    } catch (err: any) {
+      setCloudQuoteMsg(err?.message || "Google sign-in failed");
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  };
+
+  const handleSaveCurrentQuoteToCloud = async (targetQuote: any) => {
+    if (!targetQuote) return;
+    setCloudAuthBusy(true);
+    setCloudQuoteMsg("");
+    try {
+      const user = firebaseUser || (await signInWithGoogle());
+      await saveQuotationAndCustomerToCloud(user, targetQuote);
+      await loadCloudQuotes(user);
+      setCloudQuoteMsg(
+        lang === "bn"
+          ? `কোটেশন (${targetQuote.id}) নিরাপদে ক্লাউড ফায়ারস্টোরে সংরক্ষিত হয়েছে!`
+          : `Quotation (${targetQuote.id}) saved to Cloud Firestore!`
+      );
+    } catch (err: any) {
+      setCloudQuoteMsg(err?.message || "Could not save quotation to cloud.");
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  };
+
   const submitQuotation = async (e: React.FormEvent) => {
     e.preventDefault();
     setQuoteError("");
+    setCloudQuoteMsg("");
     setSubmittingQuote(true);
     try {
       const res = await fetch("/api/quotations", {
@@ -459,6 +554,19 @@ function PublicBusinessSite({
         setQuoteError(data.error || "Failed to submit");
       } else {
         setQuoteResult(data);
+        if (firebaseUser?.emailVerified) {
+          try {
+            await saveQuotationAndCustomerToCloud(firebaseUser, data);
+            await loadCloudQuotes(firebaseUser);
+            setCloudQuoteMsg(
+              lang === "bn"
+                ? "কোটেশনটি আপনার Google ক্লাউড অ্যাকাউন্টেও সংরক্ষিত হয়েছে।"
+                : "Quotation also synced to your Google Cloud account."
+            );
+          } catch {
+            // Do not block public submission if cloud write encounters an issue
+          }
+        }
         setQuotationForm({
           customerName: "",
           phone: "",
@@ -1781,29 +1889,87 @@ function PublicBusinessSite({
         {activeSection === "quote" && (
           <section className="max-w-3xl mx-auto px-4 py-14">
             <div className="surface-multilayer border border-[#D9B66F]/30 rounded-xl p-6 md:p-8 shadow-2xl">
-              <h2 className="text-2xl font-bold text-[#F5F0E9] mb-1">
-                {lang === "bn" ? "কোোটেশনের জন্য অনুরোধ করুন" : "Request a Project Quotation"}
-              </h2>
-              <p className="text-xs text-slate-300 mb-6">
-                {lang === "bn" ? "আপনার বিল্ডিংয়ের তথ্য দিন, আমাদের ম্যানেজার দ্রুত সঠিক রেট ও প্রাক্কলন পাঠাবেন।" : "Submit your building specifications to receive an accurate estimate."}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-white/10">
+                <div>
+                  <h2 className="text-2xl font-bold text-[#F5F0E9] mb-1">
+                    {lang === "bn" ? "কোটেশনের জন্য অনুরোধ করুন" : "Request a Project Quotation"}
+                  </h2>
+                  <p className="text-xs text-slate-300">
+                    {lang === "bn" ? "আপনার বিল্ডিংয়ের তথ্য দিন, আমাদের ম্যানেজার দ্রুত সঠিক রেট ও প্রাক্কলন পাঠাবেন।" : "Submit your building specifications to receive an accurate estimate."}
+                  </p>
+                </div>
+
+                {firebaseUser ? (
+                  <div className="flex items-center gap-2.5 bg-[#091120] border border-[#D9B66F]/35 rounded-lg px-3 py-2 text-xs">
+                    <Cloud className="w-4 h-4 text-[#D9B66F] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-white truncate max-w-[160px]">
+                        {firebaseUser.displayName || firebaseUser.email}
+                      </div>
+                      <div className="text-[10px] text-emerald-300">Cloud Sync Active</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => signOutFirebase()}
+                      className="text-slate-300 hover:text-white p-1"
+                      title={lang === "bn" ? "সাইন আউট" : "Sign out"}
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={cloudAuthBusy}
+                    onClick={handleClientGoogleSignIn}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#102B4E] hover:bg-[#173B6B] border border-[#D9B66F]/40 rounded-lg text-xs font-semibold text-white transition-colors"
+                  >
+                    <Cloud className="w-3.5 h-3.5 text-[#D9B66F]" />
+                    <span>
+                      {cloudAuthBusy
+                        ? "..."
+                        : lang === "bn"
+                          ? "Google দিয়ে ক্লাউডে সেভ করুন"
+                          : "Sign in with Google"}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {cloudQuoteMsg && (
+                <div className="mb-4 p-3 bg-sky-950/60 border border-sky-500/40 rounded-lg text-xs text-sky-100">
+                  {cloudQuoteMsg}
+                </div>
+              )}
 
               {quoteResult && (
-                <div className="mb-6 p-4 bg-emerald-950/75 border border-emerald-600/50 rounded-lg text-sm text-emerald-100 space-y-1">
+                <div className="mb-6 p-4 bg-emerald-950/75 border border-emerald-600/50 rounded-lg text-sm text-emerald-100 space-y-2">
                   <div className="font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>{lang === "bn" ? "কোোটেশন সফলভাবে জমা হয়েছে!" : "Quotation Request Submitted!"}</span>
+                    <span>{lang === "bn" ? "কোটেশন সফলভাবে জমা হয়েছে!" : "Quotation Request Submitted!"}</span>
                   </div>
                   <p className="text-xs text-emerald-200">
                     Reference ID: <span className="font-mono-tabular font-bold">{quoteResult.id}</span> · Estimated Value:{" "}
                     <span className="font-mono-tabular font-bold">৳ {Number(quoteResult.estimatedAmount).toLocaleString()}</span>
                   </p>
-                  <button
-                    onClick={() => navigate(`/q/${quoteResult.id}`)}
-                    className="text-xs underline text-[#D9B66F] pt-1 inline-block"
-                  >
-                    {lang === "bn" ? "আপনার কোটেশন শর্ট লিংক দেখুন" : "View Shareable Quotation Link"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-4 pt-1">
+                    <button
+                      onClick={() => navigate(`/q/${quoteResult.id}`)}
+                      className="text-xs underline text-[#D9B66F] inline-block"
+                    >
+                      {lang === "bn" ? "আপনার কোটেশন শর্ট লিংক দেখুন" : "View Shareable Quotation Link"}
+                    </button>
+                    {!firebaseUser && (
+                      <button
+                        type="button"
+                        disabled={cloudAuthBusy}
+                        onClick={() => handleSaveCurrentQuoteToCloud(quoteResult)}
+                        className="text-xs px-3 py-1 bg-[#C49336] text-[#090E1A] font-bold rounded"
+                      >
+                        {lang === "bn" ? "Google ক্লাউডে সংরক্ষণ করুন" : "Save to Google Cloud"}
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1957,6 +2123,48 @@ function PublicBusinessSite({
                   {submittingQuote ? "জমা হচ্ছে..." : lang === "bn" ? "কোটেশন জমা দিন" : "Submit Quotation Request"}
                 </button>
               </form>
+
+              {firebaseUser && cloudQuotations.length > 0 && (
+                <div className="mt-8 pt-6 border-t border-white/10 space-y-3">
+                  <h3 className="text-sm font-bold text-[#D9B66F] flex items-center gap-2">
+                    <Cloud className="w-4 h-4" />
+                    <span>
+                      {lang === "bn"
+                        ? "আপনার ক্লাউডে সংরক্ষিত কোটেশনসমূহ"
+                        : "Your Saved Cloud Quotations"}
+                    </span>
+                  </h3>
+                  <div className="space-y-2">
+                    {cloudQuotations.map((cq: any) => (
+                      <div
+                        key={cq.id}
+                        className="flex flex-wrap items-center justify-between gap-2 bg-[#091120] border border-white/10 rounded-lg p-3 text-xs"
+                      >
+                        <div>
+                          <div className="font-bold text-white">
+                            {cq.id} · {cq.buildingName}
+                          </div>
+                          <div className="text-slate-400">
+                            {cq.category} · {cq.area} sq ft · {cq.status}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono-tabular font-bold text-[#D9B66F]">
+                            ৳ {Number(cq.totalAmount || 0).toLocaleString()}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/q/${cq.id}`)}
+                            className="text-[#D9B66F] hover:underline"
+                          >
+                            {lang === "bn" ? "দেখুন" : "View"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </section>
         )}
@@ -3172,13 +3380,19 @@ function PrivateAdminPortal({
   authChecking,
   fetchAdminData,
   refreshPublic,
-  navigate
+  navigate,
+  firebaseUser,
+  firebaseAuthReady
 }: any) {
   const [adminTab, setAdminTab] = useState("overview");
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [cloudSyncMsg, setCloudSyncMsg] = useState("");
+  const [cloudSyncError, setCloudSyncError] = useState("");
 
   const [selectedEmpForId, setSelectedEmpForId] = useState<any>(null);
 
@@ -4680,7 +4894,98 @@ function PrivateAdminPortal({
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-bold text-white">কাস্টম শর্ট ইউআরএল ও ক্লাউড ডিপ্লয়মেন্ট</h2>
-              <p className="text-xs text-slate-300">অ্যাডমিন ও মালিকের ইউআরএল কাস্টমাইজেশন, শর্ট লিংক তৈরি এবং Cloud Run / GitHub গাইড</p>
+              <p className="text-xs text-slate-300">অ্যাডমিন ও মালিকের ইউআরএল কাস্টমাইজেশন, শর্ট লিংক তৈরি এবং Firebase Cloud Firestore সিঙ্ক</p>
+            </div>
+
+            <div className="surface-multilayer border border-[#D9B66F]/40 rounded-xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-[#D9B66F] flex items-center gap-2">
+                    <Cloud className="w-4 h-4" />
+                    <span>Firebase Cloud Firestore সিঙ্ক ও Google অ্যাডমিন Auth</span>
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    প্রজেক্ট, কোটেশন, কাস্টমার এবং ক্যাটালগ সরাসরি Cloud Firestore (asia-east1)-এ ব্যাকআপ রাখুন।
+                  </p>
+                </div>
+
+                {firebaseAuthReady && firebaseUser ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-200 bg-[#091120] border border-white/15 px-3 py-1.5 rounded-lg">
+                      {firebaseUser.email}
+                      {isFirebaseAdminUser(firebaseUser) ? " (Admin)" : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => signOutFirebase()}
+                      className="px-3 py-1.5 bg-red-950/60 hover:bg-red-900/70 border border-red-800/40 text-xs text-red-200 rounded-lg"
+                    >
+                      সাইন আউট
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setCloudSyncError("");
+                      setCloudSyncMsg("");
+                      try {
+                        await signInWithGoogle();
+                      } catch (err: any) {
+                        setCloudSyncError(err?.message || "Google sign-in failed");
+                      }
+                    }}
+                    className="px-4 py-2 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
+                  >
+                    <Cloud className="w-3.5 h-3.5" />
+                    <span>Google অ্যাডমিন সাইন-ইন ({ADMIN_EMAIL})</span>
+                  </button>
+                )}
+              </div>
+
+              {firebaseUser && !isFirebaseAdminUser(firebaseUser) && (
+                <div className="p-3 bg-amber-950/60 border border-amber-500/40 rounded-lg text-xs text-amber-200">
+                  অ্যাডমিন ক্লাউড সিঙ্ক করার জন্য অনুমোদিত ইমেইল (<strong>{ADMIN_EMAIL}</strong>) দিয়ে Google সাইন-ইন করুন।
+                </div>
+              )}
+
+              {cloudSyncMsg && (
+                <div className="p-3 bg-emerald-950/70 border border-emerald-500/40 rounded-lg text-xs text-emerald-200">
+                  {cloudSyncMsg}
+                </div>
+              )}
+              {cloudSyncError && (
+                <div className="p-3 bg-red-950/70 border border-red-500/40 rounded-lg text-xs text-red-200">
+                  {cloudSyncError}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={cloudSyncing || !isFirebaseAdminUser(firebaseUser)}
+                  onClick={async () => {
+                    if (!firebaseUser) return;
+                    setCloudSyncing(true);
+                    setCloudSyncMsg("");
+                    setCloudSyncError("");
+                    try {
+                      const counts = await syncAdminRecordsToCloud(firebaseUser, adminDb);
+                      setCloudSyncMsg(
+                        `ক্লাউড সিঙ্ক সম্পন্ন: ${counts.customersCount} কাস্টমার, ${counts.quotationsCount} কোটেশন, ${counts.projectsCount} প্রজেক্ট এবং ${counts.catalogCount} ক্যাটালগ আইটেম সংরক্ষিত হয়েছে।`
+                      );
+                    } catch (err: any) {
+                      setCloudSyncError(err?.message || "Cloud sync failed");
+                    } finally {
+                      setCloudSyncing(false);
+                    }
+                  }}
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-bold rounded-lg inline-flex items-center gap-2"
+                >
+                  <CloudUpload className="w-3.5 h-3.5" />
+                  <span>{cloudSyncing ? "সিঙ্ক হচ্ছে..." : "সব ডাটা Cloud Firestore-এ সিঙ্ক করুন"}</span>
+                </button>
+              </div>
             </div>
 
             <div className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-4">

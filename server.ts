@@ -1163,6 +1163,7 @@ app.get("/api/admin/db", requireAuth, (req, res) => {
     payroll: canSeeFinance ? (db.payroll || []) : [],
     dailyReports: db.dailyReports || [],
     rates: db.rates || [],
+    customers: db.customers || [],
     quotations: db.quotations || [],
     transactions: canSeeFinance ? (db.transactions || []) : [],
     documents: db.documents || [],

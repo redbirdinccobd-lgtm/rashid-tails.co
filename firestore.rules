@@ -1,0 +1,344 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==========================================
+    // Hardened Global Primitive Helpers
+    // ==========================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'rdiswk3@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ==========================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // ==========================================
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStr(data.displayName, 1, 120)
+        && (!('photoUrl' in data) || isStr(data.photoUrl, 0, 500))
+        && data.role in ['Customer', 'Employee', 'Manager', 'Owner']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'address', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStr(data.email, 3, 200)
+        && (!('phone' in data) || isStr(data.phone, 0, 30))
+        && (!('address' in data) || isStr(data.address, 0, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminEntry(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && isStr(data.email, 3, 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomerProfile(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'name', 'phone', 'buildingName', 'location', 'totalProjects', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'name', 'phone', 'buildingName', 'location', 'totalProjects', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isStr(data.name, 1, 120)
+        && isStr(data.phone, 6, 30)
+        && isStr(data.buildingName, 1, 160)
+        && isStr(data.location, 1, 240)
+        && data.totalProjects is number && data.totalProjects >= 0 && data.totalProjects <= 1000
+        && data.status in ['Active', 'Completed', 'Archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'customerId', 'customerName', 'phone', 'buildingName', 'location', 'buildingType', 'floors', 'category', 'area', 'materials', 'standardRatePerSqFt', 'unitRate', 'totalAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'customerId', 'customerName', 'phone', 'buildingName', 'location', 'buildingType', 'floors', 'category', 'area', 'materials', 'standardRatePerSqFt', 'customRatePerSqFt', 'unitRate', 'totalAmount', 'requirements', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidId(data.customerId)
+        && isStr(data.customerName, 1, 120)
+        && isStr(data.phone, 6, 30)
+        && isStr(data.buildingName, 1, 160)
+        && isStr(data.location, 1, 240)
+        && data.buildingType in ['Residential', 'Commercial']
+        && data.floors is number && data.floors >= 1 && data.floors <= 100
+        && isStr(data.category, 1, 120)
+        && data.area is number && data.area >= 1 && data.area <= 10000000
+        && isStr(data.materials, 0, 200)
+        && data.standardRatePerSqFt is number && data.standardRatePerSqFt >= 0 && data.standardRatePerSqFt <= 100000
+        && (!('customRatePerSqFt' in data) || (data.customRatePerSqFt is number && data.customRatePerSqFt >= 0 && data.customRatePerSqFt <= 100000))
+        && data.unitRate is number && data.unitRate >= 0 && data.unitRate <= 100000
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000000
+        && (!('requirements' in data) || isStr(data.requirements, 0, 1000))
+        && data.status in ['Pending', 'Approved', 'Converted', 'Rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'name', 'clientName', 'address', 'floorsCount', 'contractedArea', 'contractAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'name', 'clientName', 'clientPhone', 'address', 'floorsCount', 'contractedArea', 'contractAmount', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isStr(data.name, 1, 200)
+        && isStr(data.clientName, 1, 120)
+        && (!('clientPhone' in data) || isStr(data.clientPhone, 0, 30))
+        && isStr(data.address, 1, 240)
+        && data.floorsCount is number && data.floorsCount >= 1 && data.floorsCount <= 100
+        && data.contractedArea is number && data.contractedArea >= 1 && data.contractedArea <= 10000000
+        && data.contractAmount is number && data.contractAmount >= 0 && data.contractAmount <= 1000000000
+        && data.status in ['Planning', 'In Progress', 'Completed', 'On Hold']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyReport(data, parentProjectId) {
+      return data.keys().hasAll(['id', 'projectId', 'authorUid', 'floorNum', 'workersCount', 'completedSqFt', 'expenses', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'projectId', 'authorUid', 'floorNum', 'workersCount', 'completedSqFt', 'expenses', 'progressNotes', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.projectId) && data.projectId == parentProjectId
+        && isValidId(data.authorUid)
+        && data.floorNum is number && data.floorNum >= 0 && data.floorNum <= 100
+        && data.workersCount is number && data.workersCount >= 0 && data.workersCount <= 500
+        && data.completedSqFt is number && data.completedSqFt >= 0 && data.completedSqFt <= 1000000
+        && data.expenses is number && data.expenses >= 0 && data.expenses <= 100000000
+        && (!('progressNotes' in data) || isStr(data.progressNotes, 0, 1000))
+        && data.status in ['Pending', 'Approved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogItem(data) {
+      return data.keys().hasAll(['id', 'titleBn', 'category', 'pricePerSqFt', 'featured', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'titleBn', 'titleEn', 'category', 'pricePerSqFt', 'imageUrl', 'suggestionBn', 'featured', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isStr(data.titleBn, 1, 200)
+        && (!('titleEn' in data) || isStr(data.titleEn, 0, 200))
+        && isStr(data.category, 1, 80)
+        && data.pricePerSqFt is number && data.pricePerSqFt >= 0 && data.pricePerSqFt <= 100000
+        && (!('imageUrl' in data) || isStr(data.imageUrl, 0, 500))
+        && (!('suggestionBn' in data) || isStr(data.suggestionBn, 0, 1200))
+        && data.featured is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==========================================
+    // Collection Match Blocks
+    // ==========================================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().role == 'Customer'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{infoId} {
+        allow get: if isValidId(userId) && isValidId(infoId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(infoId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(infoId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'address', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(infoId) && isAdmin();
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminEntry(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isVerified() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(customerId)
+        && isVerified()
+        && isValidCustomerProfile(incoming())
+        && incoming().id == customerId
+        && (incoming().ownerUid == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId)
+        && isVerified()
+        && isValidCustomerProfile(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerUid == request.auth.uid && existing().status == 'Active' && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'buildingName', 'location', 'updatedAt']))
+        );
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    match /quotations/{quotationId} {
+      allow get: if isValidId(quotationId) && isVerified() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(quotationId)
+        && isVerified()
+        && isValidQuotation(incoming())
+        && incoming().id == quotationId
+        && (incoming().ownerUid == request.auth.uid || isAdmin())
+        && (isAdmin() || incoming().status == 'Pending')
+        && (
+          exists(/databases/$(database)/documents/customers/$(incoming().customerId)) ||
+          existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId))
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(quotationId)
+        && isVerified()
+        && isValidQuotation(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().customerId == existing().customerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerUid == request.auth.uid && existing().status == 'Pending' && incoming().status == 'Pending' && incoming().diff(existing()).affectedKeys().hasOnly(['area', 'materials', 'customRatePerSqFt', 'unitRate', 'totalAmount', 'requirements', 'updatedAt']))
+        );
+      allow delete: if isValidId(quotationId) && isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isVerified() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(projectId) && isAdmin();
+
+      match /dailyReports/{reportId} {
+        allow get: if isValidId(projectId) && isValidId(reportId) && isVerified() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerUid == request.auth.uid
+        );
+        allow list: if isValidId(projectId) && isVerified() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerUid == request.auth.uid
+        );
+        allow create: if isValidId(projectId) && isValidId(reportId)
+          && isAdmin()
+          && isValidDailyReport(incoming(), projectId)
+          && incoming().id == reportId
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(projectId) && isValidId(reportId)
+          && isAdmin()
+          && isValidDailyReport(incoming(), projectId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(projectId) && isValidId(reportId) && isAdmin();
+      }
+    }
+
+    match /catalog/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isValidId(itemId)
+        && isAdmin()
+        && isValidCatalogItem(incoming())
+        && incoming().id == itemId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId)
+        && isAdmin()
+        && isValidCatalogItem(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+  }
+}
