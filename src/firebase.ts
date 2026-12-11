@@ -33,7 +33,14 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 
 let dbInstance: Firestore;
 try {
-  dbInstance = initializeFirestore(app, {}, firebaseConfig.firestoreDatabaseId);
+  dbInstance = initializeFirestore(
+    app,
+    {
+      experimentalForceLongPolling: true,
+      experimentalLongPollingOptions: { timeoutSeconds: 10 },
+    },
+    firebaseConfig.firestoreDatabaseId
+  );
 } catch {
   dbInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 }
