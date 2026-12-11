@@ -685,9 +685,9 @@ async function renderStandaloneOwnerHtml(_req: express.Request, res: express.Res
       min-height: 100vh;
       color: #F5F0E9;
       background:
-        radial-gradient(ellipse 75% 55% at 15% 15%, rgba(16, 43, 78, 0.78), transparent 65%),
-        radial-gradient(ellipse 65% 55% at 88% 20%, rgba(82, 21, 38, 0.58), transparent 60%),
-        #080C16;
+        radial-gradient(ellipse 75% 55% at 15% 15%, rgba(52, 98, 151, 0.72), transparent 65%),
+        radial-gradient(ellipse 65% 55% at 88% 20%, rgba(35, 73, 117, 0.7), transparent 60%),
+        #162F4D;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -697,51 +697,53 @@ async function renderStandaloneOwnerHtml(_req: express.Request, res: express.Res
     }
     .watermark {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      pointer-events: none; z-index: 0; opacity: 0.1;
+      pointer-events: none; z-index: 0; opacity: 0.08;
     }
     .watermark img { width: 520px; max-width: 85vw; object-fit: contain; }
     .card {
       position: relative; z-index: 1;
-      max-width: 460px; width: 100%;
-      background: linear-gradient(145deg, rgba(16, 34, 62, 0.92), rgba(53, 13, 25, 0.65));
-      border: 1px solid rgba(217, 182, 111, 0.4);
+      max-width: 520px; width: 100%;
+      background: linear-gradient(135deg, #234975 0%, #346297 55%, #1D3E66 100%);
+      border: 2px solid #E4C170;
       border-radius: 18px;
-      padding: 28px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-      backdrop-filter: blur(12px);
+      padding: 26px;
+      box-shadow: 0 24px 60px rgba(10, 24, 42, 0.55);
     }
     .brand-row {
       display: flex; align-items: center; gap: 12px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-      padding-bottom: 16px; margin-bottom: 20px;
+      border-bottom: 1px solid rgba(228,193,112,0.35);
+      padding-bottom: 14px; margin-bottom: 18px;
     }
-    .brand-logo { width: 46px; height: 46px; object-fit: contain; border-radius: 8px; border: 1px solid rgba(217,182,111,0.5); }
-    .brand-title { font-size: 15px; font-weight: 700; color: #F5F0E9; }
-    .brand-sub { font-size: 12px; color: #D9B66F; }
-    .profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+    .brand-logo { width: 46px; height: 46px; object-fit: contain; border-radius: 8px; border: 1px solid #E4C170; background: #162E4D; }
+    .brand-title { font-size: 16px; font-weight: 700; color: #FFFFFF; }
+    .brand-sub { font-size: 12px; color: #F5D78E; }
+    .profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
     .avatar-img, .avatar-placeholder {
-      width: 96px; height: 96px; border-radius: 16px;
-      border: 2px solid #C49336; flex-shrink: 0; object-fit: cover; object-position: top;
-      background: #0B1424; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 10px; color: #D9B66F; gap: 4px;
+      width: 96px; height: 104px; border-radius: 14px;
+      border: 2px solid #E4C170; flex-shrink: 0; object-fit: cover; object-position: top;
+      background: #1A365D; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 10px; color: #F5D78E; gap: 4px;
     }
     .owner-name { font-size: 22px; font-weight: 700; color: #FFFFFF; }
-    .owner-role { font-size: 13px; color: #D9B66F; font-weight: 600; margin-top: 2px; }
-    .bio { font-size: 13px; line-height: 1.65; color: #CBD5E1; margin-bottom: 18px; }
-    .info-list { display: grid; gap: 10px; margin-bottom: 20px; font-size: 13px; }
+    .owner-role { font-size: 13px; color: #F5D78E; font-weight: 600; margin-top: 2px; }
+    .bio { font-size: 13px; line-height: 1.65; color: #E2E8F0; margin-bottom: 16px; }
+    .info-list { display: grid; gap: 8px; margin-bottom: 16px; font-size: 13px; }
     .info-item {
-      background: rgba(9, 14, 26, 0.72); border: 1px solid rgba(255,255,255,0.08);
-      padding: 10px 14px; border-radius: 10px; display: flex; justify-content: space-between;
+      background: rgba(15, 34, 58, 0.55); border: 1px solid rgba(255,255,255,0.14);
+      padding: 9px 14px; border-radius: 10px; display: flex; justify-content: space-between; gap: 12px;
     }
-    .info-item span:first-child { color: #94A3B8; }
-    .info-item a { color: #D9B66F; text-decoration: none; font-weight: 600; }
+    .info-item span:first-child { color: #CBD5E1; }
+    .info-item a { color: #F5D78E; text-decoration: none; font-weight: 600; }
+    .tiles-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .tile-card { height: 58px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(228,193,112,0.55); position: relative; }
+    .tile-card img { width: 100%; height: 100%; object-fit: cover; }
     .qr-box {
-      background: #FFFFFF; border-radius: 14px; padding: 14px; width: 170px; height: 170px;
-      margin: 0 auto 10px; display: flex; align-items: center; justify-content: center;
-      border: 3px solid #C49336;
+      background: #FFFFFF; border-radius: 14px; padding: 12px; width: 164px; height: 164px;
+      margin: 0 auto 8px; display: flex; align-items: center; justify-content: center;
+      border: 3px solid #E4C170;
     }
     .qr-box svg { width: 100%; height: 100%; }
-    .qr-caption { text-align: center; font-size: 12px; color: #D9B66F; margin-bottom: 18px; }
+    .qr-caption { text-align: center; font-size: 12px; color: #F5D78E; margin-bottom: 16px; }
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .btn {
       text-align: center; padding: 11px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
@@ -749,7 +751,7 @@ async function renderStandaloneOwnerHtml(_req: express.Request, res: express.Res
     }
     .btn-gold { background: #C49336; color: #090E1A; }
     .btn-green { background: #047857; color: #FFFFFF; }
-    .btn-outline { grid-column: span 2; background: rgba(255,255,255,0.06); color: #F5F0E9; border: 1px solid rgba(217,182,111,0.3); }
+    .btn-outline { grid-column: span 2; background: rgba(15, 34, 58, 0.55); color: #F5F0E9; border: 1px solid rgba(228,193,112,0.45); }
   </style>
 </head>
 <body>
@@ -772,15 +774,22 @@ async function renderStandaloneOwnerHtml(_req: express.Request, res: express.Res
     <p class="bio">${escapeHtml(owner.bioBn)}</p>
     <div class="info-list">
       <div class="info-item"><span>মোবাইল:</span><a href="tel:${escapeHtml(owner.phone)}">${escapeHtml(owner.phone)}</a></div>
+      <div class="info-item"><span>WhatsApp:</span><a href="https://wa.me/${escapeHtml(owner.whatsapp)}" target="_blank">+${escapeHtml(owner.whatsapp)}</a></div>
       <div class="info-item"><span>ইমেল:</span><a href="mailto:${escapeHtml(owner.email)}">${escapeHtml(owner.email)}</a></div>
       <div class="info-item"><span>ঠিকানা:</span><span>${escapeHtml(owner.address)}</span></div>
     </div>
+    <div class="tiles-strip">
+      <div class="tile-card"><img src="/src/assets/images/bd_tile_installation_1796910161521.jpg" alt="Floor Tiles" /></div>
+      <div class="tile-card"><img src="/src/assets/images/luxury_marble_flooring_1796910159214.jpg" alt="Marble Work" /></div>
+      <div class="tile-card"><img src="/src/assets/images/bd_granite_staircase_work_1796910571052.jpg" alt="Granite Stairs" /></div>
+      <div class="tile-card"><img src="/src/assets/images/bd_washroom_luxury_1796919853605.jpg" alt="Washroom Tiles" /></div>
+    </div>
     <div class="qr-box">${qrSvg}</div>
-    <div class="qr-caption">স্ক্যান করে সরাসরি প্রোফাইল ও যোগাযোগ সংরক্ষণ করুন</div>
+    <div class="qr-caption">স্ক্যান করে ওয়েবসাইট ভিজিট ও মালিকের প্রোফাইল দেখুন</div>
     <div class="actions">
       <a class="btn btn-gold" href="tel:${escapeHtml(owner.phone)}">কল করুন</a>
       <a class="btn btn-green" href="https://wa.me/${escapeHtml(owner.whatsapp)}" target="_blank">হোয়াটসঅ্যাপ</a>
-      <a class="btn btn-outline" href="/">মূল ওয়েবসাইট ভিজিট করুন</a>
+      <a class="btn btn-outline" href="/">মূল ওয়েবসাইট ও ডিজাইন ক্যাটালগ দেখুন</a>
     </div>
   </div>
 </body>

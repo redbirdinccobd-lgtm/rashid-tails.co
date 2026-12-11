@@ -62,6 +62,7 @@ import {
   ADMIN_EMAIL,
   type FirebaseUser,
 } from "./firebase";
+import { VisitingCardSection } from "./VisitingCardSection";
 
 const OFFICIAL_LOGO = "/assets/aistudio/a_clean_modern_glossy_corporate_logo_branding_im_0bb95c00.png";
 const DEFAULT_OWNER_PHOTO = "/assets/aistudio/file_000000009100821180f0187881aef125_356de7fc.png";
@@ -626,82 +627,6 @@ function PublicBusinessSite({
     URL.revokeObjectURL(url);
   };
 
-  const downloadBusinessCard = async () => {
-    const owner = publicData.ownerProfile || {};
-    const cardHtml = `<!doctype html>
-<html lang="bn">
-<head>
-  <meta charset="utf-8">
-  <title>${owner.nameBn || "মোঃ রশিদ আহমেদ"} — বিজনেস ভিজিটিং কার্ড</title>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
-  <style>
-    body { font-family: 'Hind Siliguri', sans-serif; background: #080C16; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
-    .card-wrap {
-      width: 620px; max-width: 100%;
-      background: linear-gradient(135deg, #102B4E 0%, #350D19 100%);
-      border: 2px solid #C49336; border-radius: 20px; padding: 32px; color: #F5F0E9;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.7); position: relative; overflow: hidden;
-    }
-    .brand-header { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 16px; margin-bottom: 24px; }
-    .logo { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; border: 1px solid #D9B66F; background: #140A12; padding: 2px; }
-    .company-title { font-size: 18px; font-weight: 700; color: #FFF; }
-    .company-sub { font-size: 12px; color: #D9B66F; }
-    .body-grid { display: grid; grid-template-columns: 140px 1fr 140px; gap: 20px; align-items: center; }
-    .avatar { width: 130px; height: 130px; border-radius: 16px; object-fit: cover; object-position: top; border: 2px solid #C49336; background: #091120; }
-    .info h1 { font-size: 22px; margin: 0 0 4px; color: #FFF; }
-    .info .role { font-size: 13px; color: #D9B66F; font-weight: 600; margin-bottom: 12px; }
-    .info p { font-size: 12px; margin: 4px 0; color: #CBD5E1; }
-    .qr-box { background: #FFF; padding: 8px; border-radius: 12px; border: 2px solid #C49336; width: 120px; height: 120px; display: flex; align-items: center; justify-content: center; }
-    .qr-box img { width: 100%; height: 100%; }
-    .footer-bar { margin-top: 24px; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 14px; display: flex; justify-content: space-between; font-size: 11px; color: #94A3B8; }
-    .print-btn { margin-top: 20px; text-align: center; }
-    .print-btn button { background: #C49336; color: #090E1A; border: none; padding: 10px 24px; font-weight: 700; border-radius: 8px; cursor: pointer; font-size: 13px; }
-    @media print { .print-btn { display: none; } body { background: #fff; padding: 0; } }
-  </style>
-</head>
-<body>
-  <div style="text-align:center;">
-    <div class="card-wrap">
-      <div class="brand-header">
-        <img src="${OFFICIAL_LOGO}" alt="Logo" class="logo" />
-        <div style="text-align:left;">
-          <div class="company-title">${owner.companyBn || "রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস"}</div>
-          <div class="company-sub">ডিজাইন • নির্মাণ • স্থায়িত্ব</div>
-        </div>
-      </div>
-      <div class="body-grid">
-        <img src="${owner.photoUrl || DEFAULT_OWNER_PHOTO}" alt="${owner.nameBn}" class="avatar" />
-        <div class="info" style="text-align:left;">
-          <h1>${owner.nameBn || "মোঃ রশিদ আহমেদ"}</h1>
-          <div class="role">${owner.designationBn || "প্রতিষ্ঠাতা ও স্বত্বাধিকারী"}</div>
-          <p>📞 <strong>${owner.phone || "+8801721942124"}</strong></p>
-          <p>✉️ ${owner.email || "info@rashidtiles.com"}</p>
-          <p>📍 ${owner.address || "অম্বিকাপুর, ফরিদপুর, বাংলাদেশ"}</p>
-        </div>
-        <div class="qr-box">
-          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(ownerProfileUrl)}" alt="QR" />
-        </div>
-      </div>
-      <div class="footer-bar">
-        <span>সরাসরি সাবকন্ট্রাক্ট ও পরামর্শের জন্য যোগাযোগ করুন</span>
-        <span>${CLIENT_APP_BASE_URL}</span>
-      </div>
-    </div>
-    <div class="print-btn">
-      <button onclick="window.print()">🖨️ কার্ড প্রিন্ট বা PDF সেভ করুন</button>
-    </div>
-  </div>
-</body>
-</html>`;
-    const blob = new Blob([cardHtml], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "rashid-tiles-digital-business-card.html";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const activeSection =
     pathname === "/services"
       ? "services"
@@ -836,122 +761,18 @@ function PublicBusinessSite({
       </header>
 
       <main className={`flex-1 relative z-10 ${calcPdfData ? "no-print" : ""}`}>
-        {/* OWNER DIGITAL PROFILE & QR SCANNER PAGE (/rashid, /owner, /card) */}
+        {/* OWNER DIGITAL PROFILE & STANDARD VISITING CARD (/rashid, /owner, /card) */}
         {activeSection === "owner-profile" && (
-          <section className="max-w-4xl mx-auto px-4 py-12 md:py-16">
-            <div className="surface-multilayer border border-[#D9B66F]/40 rounded-2xl p-6 md:p-10 shadow-2xl">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-                {/* Left: Owner Photo Slot + Identity */}
-                <div className="md:col-span-7 space-y-5">
-                  <div className="flex items-center gap-4 border-b border-white/10 pb-5">
-                    <img
-                      src={OFFICIAL_LOGO}
-                      alt="Official Logo"
-                      className="w-14 h-14 object-contain rounded-xl border border-[#D9B66F]/60 bg-[#140A12] shadow-lg"
-                    />
-                    <div>
-                      <div className="text-sm font-bold text-[#F5F0E9]">{owner.companyBn}</div>
-                      <div className="text-xs text-[#D9B66F]">ডিজাইন • নির্মাণ • স্থায়িত্ব · অম্বিকাপুর, ফরিদপুর</div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-5">
-                    <img
-                      src={owner.photoUrl || DEFAULT_OWNER_PHOTO}
-                      alt={owner.nameBn}
-                      className="w-28 h-28 md:w-36 md:h-36 rounded-2xl object-cover object-top border-2 border-[#C49336] shadow-2xl shrink-0 bg-[#0A1324]"
-                    />
-                    <div>
-                      <h1 className="text-2xl md:text-3xl font-bold text-white">{owner.nameBn}</h1>
-                      <p className="text-sm text-[#D9B66F] font-semibold mt-0.5">{owner.designationBn}</p>
-                      <p className="text-xs text-slate-400 mt-1">{owner.nameEn} · Rashid Tiles & Flooring Solutions</p>
-                    </div>
-                  </div>
-
-                  <p className="text-sm text-slate-200 leading-relaxed">{owner.bioBn}</p>
-
-                  <div className="space-y-2.5 text-sm">
-                    <div className="flex items-center justify-between bg-[#091120]/80 border border-white/10 px-4 py-2.5 rounded-lg">
-                      <span className="text-slate-400 text-xs">সরাসরি কল / মোবাইল</span>
-                      <a href={`tel:${owner.phone}`} className="font-mono-tabular font-semibold text-[#D9B66F] hover:underline">
-                        {owner.phone}
-                      </a>
-                    </div>
-                    <div className="flex items-center justify-between bg-[#091120]/80 border border-white/10 px-4 py-2.5 rounded-lg">
-                      <span className="text-slate-400 text-xs">ইমেল</span>
-                      <a href={`mailto:${owner.email}`} className="font-medium text-white hover:text-[#D9B66F]">
-                        {owner.email}
-                      </a>
-                    </div>
-                    <div className="flex items-center justify-between bg-[#091120]/80 border border-white/10 px-4 py-2.5 rounded-lg">
-                      <span className="text-slate-400 text-xs">কার্যালয়</span>
-                      <span className="text-slate-200 text-xs md:text-sm">{owner.address}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-3 pt-1">
-                    <a
-                      href={`tel:${owner.phone}`}
-                      className="px-4 py-2.5 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
-                    >
-                      <Phone className="w-3.5 h-3.5" />
-                      <span>সরাসরি কল করুন</span>
-                    </a>
-                    <a
-                      href={`https://wa.me/${owner.whatsapp}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
-                    >
-                      <span>WhatsApp মেসেজ</span>
-                    </a>
-                    <button
-                      onClick={downloadVCard}
-                      className="px-4 py-2.5 bg-[#102B4E] hover:bg-[#173B6B] text-white text-xs font-semibold rounded-lg border border-white/15 inline-flex items-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5 text-[#D9B66F]" />
-                      <span>কন্টাক্ট সেভ (.vcf)</span>
-                    </button>
-                    <button
-                      onClick={downloadBusinessCard}
-                      className="px-4 py-2.5 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg shadow inline-flex items-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>ভিজিটিং কার্ড ডাউনলোড</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Right: Scannable QR Code + Standalone HTML Profile Option */}
-                <div className="md:col-span-5 bg-[#091120]/85 border border-[#D9B66F]/35 rounded-xl p-6 text-center space-y-4">
-                  <div className="text-xs font-semibold text-[#D9B66F]">স্ক্যান করে প্রোফাইল ও যোগাযোগ নিন</div>
-                  <div className="inline-block p-2.5 bg-white rounded-xl border-2 border-[#C49336] shadow-xl">
-                    <QrCodeImage value={ownerProfileUrl} size={176} />
-                  </div>
-                  <div className="text-[11px] font-mono-tabular text-slate-400 break-all">{ownerProfileUrl}</div>
-
-                  <div className="pt-2 border-t border-white/10 space-y-2.5">
-                    <a
-                      href="/owner.html"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-2.5 px-3 bg-[#4A1222]/80 hover:bg-[#61182D] text-[#F5F0E9] text-xs font-semibold rounded-lg border border-[#D9B66F]/35 flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 text-[#D9B66F]" />
-                      <span>স্ট্যান্ডঅ্যালোন HTML পেজ খুলুন (`/owner.html`)</span>
-                    </a>
-                    <button
-                      onClick={downloadOwnerHtml}
-                      className="w-full py-2.5 px-3 bg-[#102B4E] hover:bg-[#173B6B] text-slate-200 text-xs font-semibold rounded-lg border border-white/15 flex items-center justify-center gap-2 transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5 text-[#D9B66F]" />
-                      <span>HTML প্রোফাইল ডাউনলোড করুন</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+          <VisitingCardSection
+            owner={owner}
+            officialLogo={OFFICIAL_LOGO}
+            defaultOwnerPhoto={DEFAULT_OWNER_PHOTO}
+            ownerProfileUrl={ownerProfileUrl}
+            appBaseUrl={appBaseUrl}
+            onDownloadVCard={downloadVCard}
+            onDownloadOwnerHtml={downloadOwnerHtml}
+            onNavigate={navigate}
+          />
         )}
 
         {/* SHORT URL VIEWER: QUOTATION (/q/:id) */}
