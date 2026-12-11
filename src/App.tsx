@@ -37,12 +37,7 @@ import {
   Trash2,
   RotateCcw,
   Ruler,
-  Mic,
-  MicOff,
-  Volume2,
-  VolumeX,
   Sparkles,
-  Send,
   ImagePlus,
   ZoomIn,
   LayoutGrid,
@@ -63,6 +58,7 @@ import {
   type FirebaseUser,
 } from "./firebase";
 import { VisitingCardSection } from "./VisitingCardSection";
+import { LiveVoiceOrbHUD, LiveWaveIcon, type VoiceMessageItem, type LiveUiAction } from "./LiveVoiceOrbHUD";
 
 const OFFICIAL_LOGO = "/assets/aistudio/a_clean_modern_glossy_corporate_logo_branding_im_0bb95c00.png";
 const DEFAULT_OWNER_PHOTO = "/assets/aistudio/file_000000009100821180f0187881aef125_356de7fc.png";
@@ -3223,23 +3219,16 @@ function PrivateAdminPortal({
   ]);
   const [aiLoading, setAiLoading] = useState(false);
 
-  // Real-Time Bengali Voice Agent ("রশিদ ভাই")
+  // Real-Time Bengali Live Voice Agent ("রশিদ আপা")
   const [voiceDockOpen, setVoiceDockOpen] = useState(false);
-  const [voiceMessages, setVoiceMessages] = useState<Array<{ role: "assistant" | "user"; text: string; actions?: string[] }>>([
-    { role: "assistant", text: "আসসালামু আলাইকুম রশিদ ভাই, বলুন আপনাকে আমি কিভাবে সহযোগিতা করতে পারি?" }
+  const [voiceMessages, setVoiceMessages] = useState<VoiceMessageItem[]>([
+    { role: "assistant", text: "আসসালামু আলাইকুম রশিদ ভাই, আমি রশিদ আপা — বলুন আজ কী সাহায্য করবো?" }
   ]);
-  const [voiceInputText, setVoiceInputText] = useState("");
-  const [voiceLiveTranscript, setVoiceLiveTranscript] = useState("");
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceThinking, setVoiceThinking] = useState(false);
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [voiceMuted, setVoiceMuted] = useState(false);
-  const [autoListen, setAutoListen] = useState(true);
-  const [voiceStatusNote, setVoiceStatusNote] = useState("");
-  const recognitionRef = useRef<any>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
-  const greetedRef = useRef(false);
 
   // Universal Branded PDF Export Engine
   const [pdfExportData, setPdfExportData] = useState<{
@@ -3321,7 +3310,6 @@ function PrivateAdminPortal({
   useEffect(() => {
     return () => {
       try {
-        recognitionRef.current?.stop?.();
         activeAudioRef.current?.pause?.();
         window.speechSynthesis?.cancel?.();
       } catch {
@@ -3559,13 +3547,25 @@ function PrivateAdminPortal({
           return;
         }
       } catch {
-        // fallback to browser SpeechSynthesis
+        // fallback to female browser SpeechSynthesis
       }
 
       if ("speechSynthesis" in window) {
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = "bn-BD";
         utter.rate = 0.98;
+        utter.pitch = 1.12;
+        const voices = window.speechSynthesis.getVoices?.() || [];
+        const femaleVoice =
+          voices.find(v =>
+            /bn/i.test(v.lang) &&
+            /female|tanisha|kalpana|heera|nisha|priya|google বাংলা|bashundhara|sabina/i.test(v.name)
+          ) ||
+          voices.find(v => /bn/i.test(v.lang) && !/male|pradeep|hemant|biswajit/i.test(v.name)) ||
+          voices.find(v => /female|woman|aoede|samantha|victoria|karen|zira|aria|jenny/i.test(v.name));
+        if (femaleVoice) {
+          utter.voice = femaleVoice;
+        }
         utter.onend = () => {
           setVoiceSpeaking(false);
           onDoneCallback?.();
@@ -3583,14 +3583,32 @@ function PrivateAdminPortal({
     [authToken, voiceMuted]
   );
 
+  const applyLiveUiAction = useCallback(
+    async (action: LiveUiAction) => {
+      if (action.dbUpdated) {
+        setPendingVoiceImageUrl("");
+        await fetchAdminData(authToken);
+        refreshPublic();
+      }
+      if (action.activeTabTarget) {
+        setAdminTab(action.activeTabTarget);
+      }
+      if (action.pdfExportRequest) {
+        openPdfExport(
+          action.pdfExportRequest.section,
+          action.pdfExportRequest.title,
+          action.pdfExportRequest.summaryNote
+        );
+      }
+    },
+    [authToken, fetchAdminData, openPdfExport, refreshPublic]
+  );
+
   const sendVoiceCommand = useCallback(
     async (spokenText: string) => {
       const clean = spokenText.trim();
       if (!clean || voiceThinking) return;
 
-      setVoiceInputText("");
-      setVoiceLiveTranscript("");
-      setVoiceStatusNote("");
       const nextHistory = [...voiceMessages, { role: "user" as const, text: clean }];
       setVoiceMessages(nextHistory);
       setVoiceThinking(true);
@@ -3617,35 +3635,19 @@ function PrivateAdminPortal({
           return;
         }
 
-        if (data.dbUpdated) {
-          setPendingVoiceImageUrl("");
-          await fetchAdminData(authToken);
-          refreshPublic();
-        }
-        if (data.activeTabTarget) {
-          setAdminTab(data.activeTabTarget);
-        }
-        if (data.pdfExportRequest) {
-          openPdfExport(
-            data.pdfExportRequest.section,
-            data.pdfExportRequest.title,
-            data.pdfExportRequest.summaryNote
-          );
-        }
+        await applyLiveUiAction({
+          dbUpdated: data.dbUpdated,
+          activeTabTarget: data.activeTabTarget,
+          pdfExportRequest: data.pdfExportRequest,
+          actionsExecuted: data.actionsExecuted,
+        });
 
         const reply = data.reply || "জি রশিদ ভাই, বলুন আর কিভাবে সহযোগিতা করবো?";
         setVoiceMessages(prev => [
           ...prev,
           { role: "assistant", text: reply, actions: data.actionsExecuted || [] }
         ]);
-        speakBengali(reply, () => {
-          if (autoListen && voiceDockOpen) {
-            // Delay slightly before reopening microphone to avoid self-echo
-            setTimeout(() => {
-              startListeningRef.current?.();
-            }, 350);
-          }
-        });
+        speakBengali(reply);
       } catch {
         const failMsg = "রশিদ ভাই, নেটওয়ার্কের কারণে কথাটি প্রক্রিয়া করা যায়নি। আবার বলুন।";
         setVoiceMessages(prev => [...prev, { role: "assistant", text: failMsg }]);
@@ -3653,136 +3655,11 @@ function PrivateAdminPortal({
         setVoiceThinking(false);
       }
     },
-    [adminTab, authToken, autoListen, fetchAdminData, openPdfExport, pendingVoiceImageUrl, refreshPublic, speakBengali, voiceDockOpen, voiceMessages, voiceThinking]
+    [adminTab, applyLiveUiAction, authToken, pendingVoiceImageUrl, speakBengali, voiceMessages, voiceThinking]
   );
-
-  const startListeningRef = useRef<(() => void) | null>(null);
-
-  const stopListening = useCallback(() => {
-    setVoiceListening(false);
-    try {
-      recognitionRef.current?.stop?.();
-    } catch {
-      // ignore
-    }
-    try {
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
-        mediaRecorderRef.current.stop();
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const startListening = useCallback(async () => {
-    setVoiceStatusNote("");
-    activeAudioRef.current?.pause?.();
-    window.speechSynthesis?.cancel?.();
-
-    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRec) {
-      try {
-        const rec = new SpeechRec();
-        rec.lang = "bn-BD";
-        rec.interimResults = true;
-        rec.maxAlternatives = 1;
-        recognitionRef.current = rec;
-        let finalText = "";
-
-        rec.onstart = () => {
-          setVoiceListening(true);
-          setVoiceLiveTranscript("");
-        };
-        rec.onresult = (event: any) => {
-          let interim = "";
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const chunk = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-              finalText += chunk + " ";
-            } else {
-              interim += chunk;
-            }
-          }
-          setVoiceLiveTranscript((finalText + interim).trim());
-        };
-        rec.onerror = () => {
-          setVoiceListening(false);
-          setVoiceStatusNote("মাইক্রোফোন অনুমতি পাওয়া যায়নি বা কথা শোনা যায়নি। নিচে লিখেও নির্দেশ দিতে পারেন।");
-        };
-        rec.onend = () => {
-          setVoiceListening(false);
-          const trimmed = finalText.trim();
-          if (trimmed) {
-            sendVoiceCommand(trimmed);
-          }
-        };
-        rec.start();
-        return;
-      } catch {
-        setVoiceListening(false);
-      }
-    }
-
-    // Fallback: MediaRecorder -> /api/voice-transcribe (Gemini Audio Transcription)
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      const chunks: BlobPart[] = [];
-      mediaRecorderRef.current = recorder;
-
-      recorder.ondataavailable = ev => {
-        if (ev.data.size > 0) chunks.push(ev.data);
-      };
-      recorder.onstop = async () => {
-        setVoiceListening(false);
-        stream.getTracks().forEach(t => t.stop());
-        const blob = new Blob(chunks, { type: "audio/webm" });
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-          const base64 = String(reader.result || "").split(",")[1];
-          if (!base64) return;
-          setVoiceThinking(true);
-          try {
-            const trRes = await fetch("/api/voice-transcribe", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
-              body: JSON.stringify({ audioBase64: base64, mimeType: "audio/webm" })
-            });
-            const trData = await trRes.json();
-            if (trData.text) {
-              setVoiceThinking(false);
-              sendVoiceCommand(trData.text);
-            } else {
-              setVoiceThinking(false);
-            }
-          } catch {
-            setVoiceThinking(false);
-          }
-        };
-        reader.readAsDataURL(blob);
-      };
-
-      setVoiceListening(true);
-      recorder.start();
-      setTimeout(() => {
-        if (recorder.state === "recording") recorder.stop();
-      }, 6500);
-    } catch {
-      setVoiceListening(false);
-      setVoiceStatusNote("ব্রাউজারে মাইক্রোফোন অ্যাক্সেস নেই — নিচে বাংলা বা ইংরেজিতে লিখে নির্দেশ দিন।");
-    }
-  }, [authToken, sendVoiceCommand]);
-
-  useEffect(() => {
-    startListeningRef.current = startListening;
-  }, [startListening]);
 
   const activateVoiceAgent = () => {
     setVoiceDockOpen(true);
-    if (!greetedRef.current) {
-      greetedRef.current = true;
-      speakBengali("আসসালামু আলাইকুম রশিদ ভাই, বলুন আপনাকে আমি কিভাবে সহযোগিতা করতে পারি?");
-    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -3977,9 +3854,21 @@ function PrivateAdminPortal({
     const url = await uploadMediaFile(file, "voice_media");
     if (url) {
       setPendingVoiceImageUrl(url);
-      setVoiceStatusNote("ছবিটি আপলোড হয়েছে — এখন বলুন বা লিখুন কোথায় যোগ করতে চান (যেমন: ওয়াশরুম ক্যাটালগে বা কভারে)।");
+      setVoiceMessages(prev => [
+        ...prev,
+        {
+          role: "assistant",
+          text: "রশিদ ভাই, ছবিটি পেয়েছি! এখন বলুন এটা কোন ক্যাটালগে বা কভার স্লাইডে যোগ করবো?"
+        }
+      ]);
     } else {
-      setVoiceStatusNote("ছবি আপলোড করা যায়নি, অনুগ্রহ করে PNG/JPG দিন।");
+      setVoiceMessages(prev => [
+        ...prev,
+        {
+          role: "assistant",
+          text: "ছবিটি আপলোড করা যায়নি রশিদ ভাই, অনুগ্রহ করে PNG বা JPG ছবি দিন।"
+        }
+      ]);
     }
     setVoiceImageUploading(false);
   };
@@ -4343,10 +4232,10 @@ function PrivateAdminPortal({
         <div className="pt-4 border-t border-white/10 space-y-2">
           <button
             onClick={activateVoiceAgent}
-            className="w-full py-2.5 bg-emerald-800/90 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg border border-emerald-400/35 flex items-center justify-center gap-1.5 shadow-md"
+            className="w-full py-2.5 bg-gradient-to-r from-[#0F3556] to-[#124B64] hover:from-[#14446E] hover:to-[#165C7A] text-white text-xs font-bold rounded-lg border border-sky-400/40 flex items-center justify-center gap-2 shadow-md"
           >
-            <Mic className="w-3.5 h-3.5" />
-            <span>রশিদ ভাই ভয়েস এজেন্ট</span>
+            <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4 text-[#D9B66F]" />
+            <span>রশিদ আপা (লাইভ ভয়েস)</span>
           </button>
           <button
             onClick={() => navigate("/")}
@@ -4376,10 +4265,10 @@ function PrivateAdminPortal({
             <button
               type="button"
               onClick={activateVoiceAgent}
-              className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 transition-colors shadow"
+              className="px-3.5 py-2 bg-gradient-to-r from-sky-700 to-emerald-700 hover:from-sky-600 hover:to-emerald-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-2 transition-colors shadow"
             >
-              <Mic className="w-3.5 h-3.5" />
-              <span>{voiceDockOpen ? "ভয়েস এজেন্ট খোলা আছে" : "ভয়েস এজেন্টের সাথে কথা বলুন"}</span>
+              <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4" />
+              <span>{voiceDockOpen ? "লাইভ ভয়েস চলছে" : "রশিদ আপার সাথে লাইভ কথা বলুন"}</span>
             </button>
             <button
               type="button"
@@ -5362,216 +5251,56 @@ gcloud run deploy rashid-tiles-platform \\
         )}
       </main>
 
-      {/* CHATGPT-STYLE AI VOICE ASSISTANT HUD ("রশিদ এআই ভয়েস মোড") */}
+      {/* GEMINI LIVE / CHATGPT-STYLE ANIMATED VOICE ORB LAUNCHER & HUD */}
       {!voiceDockOpen && (
         <button
           type="button"
           onClick={activateVoiceAgent}
-          aria-label="Open Rashid AI Voice Assistant"
-          className="no-print fixed bottom-6 right-6 z-40 px-5 py-4 rounded-full bg-gradient-to-r from-emerald-600 to-[#C49336] hover:from-emerald-500 hover:to-[#D9B66F] text-white font-bold text-xs flex items-center gap-2.5 shadow-[0_10px_35px_rgba(16,185,129,0.4)] border-2 border-[#D9B66F]/80 transition-all hover:scale-110 animate-bounce"
+          aria-label="Open Rashid Apa Live Voice Mode"
+          className="no-print fixed bottom-6 right-6 z-40 pl-3 pr-5 py-2.5 rounded-full bg-gradient-to-r from-[#0C2444] via-[#0E3F5C] to-[#1B2B4B] hover:from-[#12325C] hover:to-[#243B64] text-white font-bold text-xs flex items-center gap-3 shadow-[0_14px_40px_rgba(56,189,248,0.35)] border border-[#D9B66F]/70 transition-all hover:scale-105"
         >
-          <div className="relative flex items-center justify-center">
-            <span className="absolute -inset-1 rounded-full bg-emerald-400 opacity-75 animate-ping"></span>
-            <Mic className="w-5 h-5 text-white relative z-10" />
+          <div className="relative w-10 h-10 rounded-full bg-gradient-to-tr from-[#38BDF8] via-[#10B981] to-[#D9B66F] p-[2px] flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.6)]">
+            <span className="absolute -inset-1 rounded-full bg-sky-400/35 animate-ping" style={{ animationDuration: "2.4s" }}></span>
+            <div className="w-full h-full rounded-full bg-[#070E1C] flex items-center justify-center text-[#D9B66F] relative z-10">
+              <LiveWaveIcon active className="w-5 h-5" />
+            </div>
           </div>
-          <span className="tracking-wide">রশিদ এআই ভয়েস মোড</span>
+          <div className="text-left leading-tight">
+            <div className="text-[11px] font-bold text-white">রশিদ আপা · লাইভ ভয়েস</div>
+            <div className="text-[10px] text-[#D9B66F] font-medium">ট্যাপ করে সরাসরি কথা বলুন</div>
+          </div>
         </button>
       )}
 
-      {voiceDockOpen && (
-        <div className="no-print fixed inset-0 md:inset-auto md:bottom-6 md:right-6 z-50 md:w-[460px] md:h-[620px] w-full h-full bg-[#070D19]/98 md:bg-[#070D19]/95 backdrop-blur-2xl md:border md:border-[#D9B66F]/60 md:rounded-3xl shadow-[0_30px_90px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden">
-          {/* Header */}
-          <div className="px-5 py-4 bg-gradient-to-r from-[#102B4E] via-[#1A0C16] to-[#0A1324] border-b border-[#D9B66F]/30 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${voiceListening ? "bg-emerald-600 border-emerald-300 animate-pulse" : voiceSpeaking ? "bg-[#C49336] border-white animate-spin" : "bg-[#102B4E] border-[#D9B66F]"}`}>
-                  <Bot className="w-5 h-5 text-white" />
-                </div>
-                <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 border-2 border-[#0A1324] rounded-full"></span>
-              </div>
-              <div>
-                <div className="text-sm font-bold text-white">রশিদ এআই অ্যাসিস্ট্যান্ট (Voice Mode)</div>
-                <div className="text-[11px] text-[#D9B66F] font-mono-tabular">
-                  {voiceListening ? "🎙️ শুনছি... বাংলায় বলুন" : voiceThinking ? "⚡ নির্দেশ কার্যকর হচ্ছে..." : voiceSpeaking ? "🔊 কথা বলছে..." : "✨ ChatGPT Voice Mode সক্রিয়"}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setVoiceMuted(m => !m);
-                  if (!voiceMuted) {
-                    activeAudioRef.current?.pause?.();
-                    window.speechSynthesis?.cancel?.();
-                  }
-                }}
-                title={voiceMuted ? "Unmute Voice" : "Mute Voice"}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
-              >
-                {voiceMuted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4 text-[#D9B66F]" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  stopListening();
-                  setVoiceDockOpen(false);
-                }}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Center ChatGPT-Style Animated Orb & Waveform */}
-          <div className="py-6 px-4 bg-gradient-to-b from-[#0A1324] to-[#040810] flex flex-col items-center justify-center border-b border-white/10 relative">
-            <div className="relative flex items-center justify-center">
-              {/* Outer pulsing rings */}
-              <div className={`absolute w-36 h-36 rounded-full transition-all duration-700 ${voiceListening ? "bg-emerald-500/20 animate-ping scale-125" : voiceSpeaking ? "bg-[#C49336]/30 animate-pulse scale-110" : "bg-blue-500/10 scale-100"}`}></div>
-              <div className="absolute w-28 h-28 rounded-full bg-gradient-to-r from-emerald-500/30 to-[#C49336]/30 animate-spin" style={{ animationDuration: "12s" }}></div>
-              
-              {/* Central Glowing Orb */}
-              <div className={`w-20 h-20 rounded-full shadow-[0_0_40px_rgba(196,147,54,0.6)] flex items-center justify-center bg-gradient-to-br from-[#D9B66F] via-emerald-600 to-[#102B4E] border-2 border-white/40 transition-transform ${voiceListening ? "scale-110" : "scale-100"}`}>
-                <Mic className={`w-8 h-8 text-white ${voiceListening ? "animate-bounce" : ""}`} />
-              </div>
-            </div>
-
-            <div className="mt-4 text-center">
-              <div className="text-xs font-semibold text-slate-200">
-                {voiceListening ? "আপনার কথা শুনছি..." : voiceSpeaking ? "রশিদ আপা উত্তর দিচ্ছেন..." : "যেকোনো বিষয়ে কথা বলুন বা নিচে বলুন"}
-              </div>
-              {voiceLiveTranscript && (
-                <div className="text-xs text-[#D9B66F] italic mt-1 max-w-xs truncate">
-                  “{voiceLiveTranscript}”
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Conversation Transcript History */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs bg-[#050A14]">
-            {voiceMessages.map((m, idx) => (
-              <div key={idx} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
-                <div
-                  className={`max-w-[88%] px-3.5 py-2.5 rounded-2xl leading-relaxed shadow ${
-                    m.role === "user"
-                      ? "bg-[#C49336] text-[#090E1A] font-semibold rounded-br-none"
-                      : "bg-[#0F1B33] text-slate-100 border border-white/10 rounded-bl-none"
-                  }`}
-                >
-                  {m.text}
-                </div>
-                {m.actions && m.actions.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {m.actions.map((act, i) => (
-                      <span key={i} className="text-[10px] font-mono-tabular px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-600/40 text-emerald-300">
-                        ⚡ {act}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-            {voiceStatusNote && (
-              <div className="text-[11px] text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-xl p-2.5">
-                {voiceStatusNote}
-              </div>
-            )}
-          </div>
-
-          {/* Quick Tap Voice Suggestions */}
-          <div className="px-4 py-2 bg-[#08101F] border-t border-white/10 flex flex-wrap gap-1.5">
-            {[
-              "আজকের কাজের রিপোর্ট তৈরি করো",
-              "ক্যাটালগ ও সাইট সিএমএস খোলো",
-              "এই পেজটা PDF এক্সপোর্ট করো",
-              "চলমান প্রজেক্ট দেখাও"
-            ].map(cmd => (
-              <button
-                key={cmd}
-                type="button"
-                onClick={() => sendVoiceCommand(cmd)}
-                className="text-[10px] px-2.5 py-1 rounded-full bg-[#102B4E]/90 hover:bg-[#173B6B] border border-white/10 text-slate-200 transition-colors"
-              >
-                {cmd}
-              </button>
-            ))}
-          </div>
-
-          {pendingVoiceImageUrl && (
-            <div className="mx-3 mb-2 p-2.5 rounded-xl bg-[#102B4E] border border-[#D9B66F]/60 flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img src={pendingVoiceImageUrl} alt="Attached" className="w-10 h-8 object-cover rounded-lg border border-[#C49336]" />
-                <span className="text-[#D9B66F] font-semibold truncate">ছবি সংযুক্ত আছে — নির্দেশ দিন</span>
-              </div>
-              <button type="button" onClick={() => setPendingVoiceImageUrl("")} className="text-slate-300 hover:text-white">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Bottom Control Bar */}
-          <div className="p-4 border-t border-white/10 bg-[#070D19] space-y-3">
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoListen}
-                  onChange={e => setAutoListen(e.target.checked)}
-                  className="accent-[#C49336]"
-                />
-                <span>স্বয়ংক্রিয় মাইক চালু রাখুন</span>
-              </label>
-
-              <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#D9B66F] hover:text-white font-semibold">
-                <ImagePlus className="w-4 h-4" />
-                <span>{voiceImageUploading ? "আপলোড হচ্ছে..." : "ছবি যোগ করুন"}</span>
-                <input type="file" accept="image/*" onChange={handleVoiceImageSelect} className="hidden" />
-              </label>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => (voiceListening ? stopListening() : startListening())}
-                className={`px-4 py-3 rounded-2xl font-bold text-xs inline-flex items-center gap-2 shrink-0 transition-transform hover:scale-105 shadow-lg ${
-                  voiceListening
-                    ? "bg-red-600 hover:bg-red-500 text-white animate-pulse border border-red-300"
-                    : "bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-300/40"
-                }`}
-              >
-                {voiceListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                <span>{voiceListening ? "শোনা বন্ধ করুন" : "কথা বলুন"}</span>
-              </button>
-
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  sendVoiceCommand(voiceInputText);
-                }}
-                className="flex-1 flex gap-2"
-              >
-                <input
-                  type="text"
-                  value={voiceInputText}
-                  onChange={e => setVoiceInputText(e.target.value)}
-                  placeholder="এখানে লিখে বা বলের নির্দেশ দিন..."
-                  className="flex-1 px-3.5 py-2.5 bg-[#0E182B] border border-white/15 rounded-2xl text-xs text-white focus:border-[#C49336] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={!voiceInputText.trim() || voiceThinking}
-                  aria-label="Send message"
-                  className="p-3 rounded-2xl bg-[#C49336] hover:bg-[#D9B66F] disabled:opacity-40 text-[#090E1A] shadow"
-                >
-                  <Send className="w-4 h-4" />
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+      <LiveVoiceOrbHUD
+        open={voiceDockOpen}
+        onClose={() => {
+          activeAudioRef.current?.pause?.();
+          window.speechSynthesis?.cancel?.();
+          setVoiceListening(false);
+          setVoiceDockOpen(false);
+        }}
+        authToken={authToken}
+        activeTab={adminTab}
+        pendingVoiceImageUrl={pendingVoiceImageUrl}
+        onClearPendingImage={() => setPendingVoiceImageUrl("")}
+        onVoiceImageSelect={handleVoiceImageSelect}
+        voiceImageUploading={voiceImageUploading}
+        onUiAction={applyLiveUiAction}
+        onFallbackTextCommand={sendVoiceCommand}
+        messages={voiceMessages}
+        setMessages={setVoiceMessages}
+        fallbackThinking={voiceThinking}
+        fallbackSpeaking={voiceSpeaking}
+        muted={voiceMuted}
+        onToggleMute={() => {
+          setVoiceMuted(m => !m);
+          if (!voiceMuted) {
+            activeAudioRef.current?.pause?.();
+            window.speechSynthesis?.cancel?.();
+          }
+        }}
+      />
 
       {/* UNIVERSAL BRANDED PDF EXPORT MODAL & PRINT SHEET */}
       {pdfExportData && (

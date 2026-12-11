@@ -1,10 +1,12 @@
 import "dotenv/config";
+import http from "http";
 import express from "express";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { fileURLToPath } from "url";
-import { GoogleGenAI, Type, type FunctionDeclaration } from "@google/genai";
+import { WebSocketServer, WebSocket } from "ws";
+import { GoogleGenAI, Type, Modality, type FunctionDeclaration, type LiveServerMessage } from "@google/genai";
 import QRCode from "qrcode";
 
 const DEFAULT_OWNER_PHOTO = "/assets/aistudio/file_000000009100821180f0187881aef125_356de7fc.png";
@@ -147,6 +149,16 @@ const ai = new GoogleGenAI({
 });
 
 const ttsAi = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  apiVersion: "v1beta",
+  httpOptions: {
+    headers: {
+      "User-Agent": "aistudio-build",
+    },
+  },
+});
+
+const liveAi = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   apiVersion: "v1beta",
   httpOptions: {
@@ -1703,6 +1715,307 @@ const voiceAgentTools: FunctionDeclaration[] = [
   },
 ];
 
+const FEMALE_VOICE_NAME = "Aoede";
+
+function buildRashidApaSystemInstruction(
+  authUser: any,
+  db: any,
+  activeTab: string,
+  uploadedImageUrl?: string
+): string {
+  const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(authUser.role);
+  const today = new Date().toISOString().split("T")[0];
+
+  return `You are "রশিদ আপা" (Rashid Apa), a sweet, warm, natural, cheerful Bangladeshi female AI voice partner for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
+Speak natural, conversational, everyday Bangladeshi Bengali in a pleasant female voice—just like a real human partner talking live (warm, friendly, natural rhythm, gentle smile in tone, zero robotic phrasing).
+Always address the user affectionately as "রশিদ ভাই" (e.g., "জি রশিদ ভাই, বলুন না কী করতে হবে?", "একদম চিন্তা করবেন না রশিদ ভাই, এখনই করে দিচ্ছি!").
+Keep spoken replies natural, concise (1 to 3 short sentences), and easy to listen to aloud—never read out raw JSON, markdown symbols, asterisks, or brackets.
+
+CRITICAL BEHAVIOR RULES:
+1. You control BOTH the ERP operations AND the Public Website / Catalog CMS live using your tools:
+   - Add/update/delete designs in the public catalog (\`add_or_update_catalog_item\`, \`delete_catalog_item\`), update homepage hero/ethos texts (\`update_website_content\`), add cover showcase slides (\`add_cover_showcase_slide\`), update service rates (\`update_service_rate\`), create reports/quotations/transactions, mark attendance, update floors, and switch screens (\`navigate_admin_tab\`).
+   - Whenever an \`uploadedImageUrl\` is provided below and Rashid Bhai asks to add/upload a photo, pass that exact image URL.
+2. If required details are missing, politely ask him in short natural Bengali.
+3. If he asks for a PDF, call \`export_pdf_report\`.
+4. Current screen tab: "${activeTab}". Today's date: ${today}. Logged-in user: ${authUser.name} (${authUser.role}).
+${uploadedImageUrl ? `5. PENDING UPLOADED IMAGE URL AVAILABLE RIGHT NOW: "${uploadedImageUrl}". Use this exact URL when creating a slide or catalog item.` : ""}
+
+Live Database Context:
+- Projects: ${JSON.stringify((db.projects || []).map((p: any) => ({ id: p.id, name: p.name, status: p.status, contractedArea: p.contractedArea, floorsCount: p.floorsCount })))}
+- Employees: ${JSON.stringify((db.employees || []).map((e: any) => ({ id: e.id, name: e.name, designation: e.designation, assignedProject: e.assignedProject })))}
+- Catalog Items (${(db.catalog || []).length}): ${JSON.stringify((db.catalog || []).map((c: any) => ({ id: c.id, titleBn: c.titleBn, category: c.category, pricePerSqFt: c.pricePerSqFt })))}
+- Service Rates: ${JSON.stringify(db.rates || [])}
+- Recent Reports: ${JSON.stringify((db.dailyReports || []).slice(0, 5))}
+- Recent Quotations: ${JSON.stringify((db.quotations || []).slice(0, 5))}
+${canSeeFinance ? `- Recent Transactions: ${JSON.stringify((db.transactions || []).slice(0, 6))}` : "- Financial Records: Restricted for this role"}`;
+}
+
+function executeVoiceToolCalls(
+  functionCalls: any[],
+  ctx: {
+    db: any;
+    authUser: any;
+    activeTab: string;
+    uploadedImageUrl?: string;
+    today: string;
+  }
+) {
+  const { db, authUser, activeTab, uploadedImageUrl = "", today } = ctx;
+  const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(authUser.role);
+  let activeTabTarget: string | null = null;
+  let pdfExportRequest: { section: string; title?: string; summaryNote?: string } | null = null;
+  let dbUpdated = false;
+  const actionsExecuted: string[] = [];
+  const toolResponses: any[] = [];
+
+  for (const call of functionCalls) {
+    const args = (call.args || {}) as any;
+    let resultObj: any = { ok: true };
+
+    if (call.name === "navigate_admin_tab") {
+      activeTabTarget = String(args.tab || "overview");
+      actionsExecuted.push(`Switched screen to ${activeTabTarget}`);
+      resultObj = { ok: true, activeTab: activeTabTarget };
+    } else if (call.name === "create_daily_report") {
+      const newRep = {
+        id: `REP-${String((db.dailyReports?.length || 0) + 1)}`,
+        date: today,
+        projectId: String(args.projectId || "PRJ-001"),
+        floorNum: Number(args.floorNum) || 1,
+        workersCount: Number(args.workersCount) || 6,
+        workingHours: 8,
+        completedSqFt: Number(args.completedSqFt) || 200,
+        materialsUsed: String(args.materialsUsed || "Tiles, Cement, Adhesive"),
+        progressNotes: String(args.progressNotes || "Daily work completed smoothly."),
+        expenses: Number(args.expenses) || 0,
+        delays: "None",
+        supervisor: authUser.name,
+        status: "Approved",
+      };
+      db.dailyReports = [newRep, ...(db.dailyReports || [])];
+      dbUpdated = true;
+      activeTabTarget = "reports";
+      actionsExecuted.push(`Created report ${newRep.id}`);
+      resultObj = { ok: true, report: newRep };
+    } else if (call.name === "create_quotation") {
+      const matchedRate = (db.rates || []).find((r: any) =>
+        r.category.toLowerCase().includes(String(args.category || "").toLowerCase().split(" ")[0])
+      );
+      const rate = matchedRate ? Number(matchedRate.rate) : 120;
+      const areaNum = Number(args.area) || 1000;
+      const newQuot = {
+        id: `QT-${String((db.quotations?.length || 0) + 1).padStart(3, "0")}`,
+        customerName: String(args.customerName || "Client"),
+        phone: String(args.phone || OWNER_PHONE_DEFAULT),
+        buildingName: String(args.buildingName || "Building Project"),
+        location: String(args.location || "Faridpur"),
+        buildingType: "Residential",
+        floors: 1,
+        category: String(args.category || "Floor Tiles Installation"),
+        area: areaNum,
+        materials: String(args.materials || "Porcelain 600x600"),
+        requirements: "Created via Voice Assistant",
+        totalAmount: areaNum * rate,
+        status: "Pending",
+        date: today,
+      };
+      db.quotations = [newQuot, ...(db.quotations || [])];
+      dbUpdated = true;
+      activeTabTarget = "quotations";
+      actionsExecuted.push(`Created quotation ${newQuot.id}`);
+      resultObj = { ok: true, quotation: newQuot };
+    } else if (call.name === "record_transaction") {
+      if (!canSeeFinance) {
+        resultObj = { ok: false, error: "Permission denied for financial transactions." };
+      } else {
+        const trx = {
+          id: `TRX-${String((db.transactions?.length || 0) + 1).padStart(3, "0")}`,
+          date: today,
+          projectId: String(args.projectId || "PRJ-001"),
+          type: args.type === "Income" ? "Income" : "Expense",
+          category: String(args.category || "General"),
+          description: String(args.description || "Recorded via Voice Agent"),
+          amount: Math.max(0, Number(args.amount) || 0),
+          method: String(args.method || "Cash"),
+          recordedBy: authUser.name,
+          status: "Approved",
+        };
+        db.transactions = [trx, ...(db.transactions || [])];
+        dbUpdated = true;
+        activeTabTarget = "accounts";
+        actionsExecuted.push(`Recorded ${trx.type} ${trx.id}`);
+        resultObj = { ok: true, transaction: trx };
+      }
+    } else if (call.name === "mark_attendance") {
+      const emp = (db.employees || []).find((e: any) => e.id === args.employeeId) || db.employees?.[0];
+      const att = {
+        id: `ATT-${Date.now().toString().slice(-4)}`,
+        date: today,
+        employeeId: emp?.id || String(args.employeeId || "EMP-101"),
+        employeeName: emp?.name || "Worker",
+        projectId: String(args.projectId || emp?.assignedProject || "PRJ-001"),
+        status: String(args.status || "Present"),
+        supervisor: authUser.name,
+      };
+      db.attendance = [att, ...(db.attendance || [])];
+      dbUpdated = true;
+      activeTabTarget = "attendance";
+      actionsExecuted.push(`Marked attendance ${att.employeeName}`);
+      resultObj = { ok: true, attendance: att };
+    } else if (call.name === "update_project_floor") {
+      const proj = (db.projects || []).find((p: any) => p.id.toLowerCase() === String(args.projectId || "").toLowerCase());
+      if (!proj) {
+        resultObj = { ok: false, error: "Project not found" };
+      } else {
+        const fl = (proj.floors || []).find((f: any) => Number(f.floorNum) === Number(args.floorNum));
+        if (fl) {
+          if (args.completedArea !== undefined) fl.completedArea = Number(args.completedArea);
+          if (args.tilesStatus) fl.tilesStatus = String(args.tilesStatus);
+          if (args.marbleStatus) fl.marbleStatus = String(args.marbleStatus);
+          if (args.graniteStatus) fl.graniteStatus = String(args.graniteStatus);
+          dbUpdated = true;
+          activeTabTarget = "projects";
+          actionsExecuted.push(`Updated ${proj.id} Floor ${fl.floorNum}`);
+          resultObj = { ok: true, floor: fl };
+        } else {
+          resultObj = { ok: false, error: "Floor not found" };
+        }
+      }
+    } else if (call.name === "export_pdf_report") {
+      pdfExportRequest = {
+        section: String(args.section || activeTab || "overview"),
+        title: args.title ? String(args.title) : undefined,
+        summaryNote: args.summaryNote ? String(args.summaryNote) : undefined,
+      };
+      actionsExecuted.push(`Opened PDF Export (${pdfExportRequest.section})`);
+      resultObj = { ok: true, exportedSection: pdfExportRequest.section };
+    } else if (call.name === "add_or_update_catalog_item") {
+      if (!["Owner", "Manager"].includes(authUser.role)) {
+        resultObj = { ok: false, error: "Permission denied for catalog editing." };
+      } else {
+        const idx = (db.catalog || []).findIndex((c: any) => args.id && c.id === args.id);
+        const fallbackImg =
+          String(args.category || "").toLowerCase() === "washroom"
+            ? "/src/assets/images/bd_washroom_luxury_1796919853605.jpg"
+            : String(args.category || "").toLowerCase() === "kitchen"
+            ? "/src/assets/images/bd_balcony_wood_tile_1796919852740.jpg"
+            : String(args.category || "").toLowerCase() === "staircase"
+            ? "/src/assets/images/bd_granite_staircase_work_1796910571052.jpg"
+            : "/src/assets/images/bd_living_porcelain_1796919853120.jpg";
+        const newItem = {
+          id: args.id || `CAT-${String((db.catalog?.length || 0) + 1).padStart(3, "0")}`,
+          titleBn: String(args.titleBn || "নতুন ডিজাইন"),
+          titleEn: String(args.titleEn || args.titleBn || "Custom Design"),
+          category: String(args.category || "Washroom"),
+          roomType: String(args.roomType || "বাথরুম ও ওয়াশরুম"),
+          tileSize: String(args.tileSize || "600×600 mm"),
+          finish: String(args.finish || "Premium Finish"),
+          pricePerSqFt: Math.max(0, Number(args.pricePerSqFt) || 180),
+          materialGrade: String(args.materialGrade || "RAK / DBL / Akij Porcelain"),
+          suggestionBn: String(args.suggestionBn || "বাংলাদেশি আবহাওয়ায় টেকসই ও নিখুঁত ফিনিশিং।"),
+          suggestionEn: String(args.suggestionBn || "Recommended Bangladesh design"),
+          imageUrl: String(args.imageUrl || uploadedImageUrl || fallbackImg),
+          featured: args.featured !== undefined ? Boolean(args.featured) : true,
+          createdAt: today,
+        };
+        if (idx >= 0) {
+          db.catalog[idx] = { ...db.catalog[idx], ...newItem };
+          actionsExecuted.push(`Updated Catalog ${newItem.id}`);
+        } else {
+          db.catalog = [newItem, ...(db.catalog || [])];
+          actionsExecuted.push(`Added Catalog ${newItem.id}`);
+        }
+        dbUpdated = true;
+        activeTabTarget = "catalog_cms";
+        resultObj = { ok: true, catalogItem: newItem };
+      }
+    } else if (call.name === "delete_catalog_item") {
+      if (!["Owner", "Manager"].includes(authUser.role)) {
+        resultObj = { ok: false, error: "Permission denied." };
+      } else {
+        db.catalog = (db.catalog || []).filter((c: any) => c.id !== String(args.id || ""));
+        dbUpdated = true;
+        activeTabTarget = "catalog_cms";
+        actionsExecuted.push(`Deleted Catalog ${args.id}`);
+        resultObj = { ok: true, deletedId: args.id };
+      }
+    } else if (call.name === "update_website_content") {
+      if (!["Owner", "Manager"].includes(authUser.role)) {
+        resultObj = { ok: false, error: "Permission denied." };
+      } else {
+        db.siteContent = {
+          ...(db.siteContent || defaultDb.siteContent),
+          ...(args.heroTitleBn ? { heroTitleBn: String(args.heroTitleBn) } : {}),
+          ...(args.heroTaglineBn ? { heroTaglineBn: String(args.heroTaglineBn) } : {}),
+          ...(args.ethosHeadlineBn ? { ethosHeadlineBn: String(args.ethosHeadlineBn) } : {}),
+          ...(args.ethosBodyBn ? { ethosBodyBn: String(args.ethosBodyBn) } : {}),
+        };
+        dbUpdated = true;
+        activeTabTarget = "catalog_cms";
+        actionsExecuted.push("Updated Public Website Text");
+        resultObj = { ok: true, siteContent: db.siteContent };
+      }
+    } else if (call.name === "add_cover_showcase_slide") {
+      if (!["Owner", "Manager"].includes(authUser.role)) {
+        resultObj = { ok: false, error: "Permission denied." };
+      } else {
+        const slide = {
+          src: String(args.src || uploadedImageUrl || "/src/assets/images/bd_living_porcelain_1796919853120.jpg"),
+          titleBn: String(args.titleBn || "নতুন প্রজেক্ট প্রদর্শনী"),
+          titleEn: String(args.titleEn || args.titleBn || "New Project Showcase"),
+          captionBn: String(args.captionBn || "লেজার লেভেল ও স্পেসার দিয়ে নিখুঁত ফ্লোরিং কাজ।"),
+        };
+        db.siteContent = {
+          ...(db.siteContent || defaultDb.siteContent),
+          reelScenes: [slide, ...((db.siteContent?.reelScenes || defaultDb.siteContent.reelScenes))],
+        };
+        dbUpdated = true;
+        activeTabTarget = "catalog_cms";
+        actionsExecuted.push("Added Homepage Cover Slide");
+        resultObj = { ok: true, slide };
+      }
+    } else if (call.name === "update_service_rate") {
+      if (!["Owner", "Manager"].includes(authUser.role)) {
+        resultObj = { ok: false, error: "Permission denied." };
+      } else {
+        const idx = (db.rates || []).findIndex((r: any) => r.category.toLowerCase() === String(args.category || "").toLowerCase());
+        if (idx >= 0) {
+          db.rates[idx].rate = Math.max(0, Number(args.rate) || 0);
+        } else {
+          db.rates.push({ category: String(args.category), unit: "Sq. Ft.", rate: Math.max(0, Number(args.rate) || 0), materialIncluded: false });
+        }
+        dbUpdated = true;
+        activeTabTarget = "quotations";
+        actionsExecuted.push(`Updated Rate: ${args.category} = ৳${args.rate}`);
+        resultObj = { ok: true, rates: db.rates };
+      }
+    }
+
+    toolResponses.push({
+      id: call.id,
+      name: call.name,
+      response: resultObj,
+    });
+  }
+
+  if (dbUpdated) {
+    db.auditLogs = [
+      {
+        id: `AUD-${Date.now()}`,
+        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+        user: authUser.name,
+        role: authUser.role,
+        action: "Voice Agent ERP Action",
+        details: actionsExecuted.join(", "),
+      },
+      ...(db.auditLogs || []).slice(0, 99),
+    ];
+    saveDb(db);
+  }
+
+  return { toolResponses, activeTabTarget, pdfExportRequest, dbUpdated, actionsExecuted };
+}
+
 app.post("/api/voice-agent", requireAuth, async (req, res) => {
   try {
     if (!process.env.GEMINI_API_KEY) {
@@ -1715,31 +2028,8 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
 
     const authUser = (req as any).authUser;
     const db = getDb();
-    const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(authUser.role);
     const today = new Date().toISOString().split("T")[0];
-
-    const systemInstruction = `You are "রশিদ আপা", a sweet, warm, naturally charming, and witty female AI business assistant for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
-You speak fluent, pleasant, human-like Bangladeshi Bengali with a sweet voice and occasional playful banter (e.g. teasing Rashid Bhai affectionately about working late or perfecting tile joints).
-Always address the user as **"রশিদ ভাই"** (e.g., "কী ব্যাপার রশিদ ভাই, আজ মার্বেল ফিটিংয়ে খুব মন দিয়েছেন দেখছি?", "জি রশিদ ভাই, বলুন আপনার এই মিষ্টি বোনকে আজ কী করতে হবে?").
-Keep responses conversational, concise (2-4 sentences), sweet, and lively.
-
-CRITICAL BEHAVIOR RULES:
-1. You control BOTH the ERP operations AND the Public Website / Catalog CMS live using your tools:
-   - You can add/update/delete designs in the public catalog (\`add_or_update_catalog_item\`, \`delete_catalog_item\`), update homepage hero/ethos texts (\`update_website_content\`), add cover showcase slides (\`add_cover_showcase_slide\`), update service rates (\`update_service_rate\`), and navigate tabs (\`navigate_admin_tab\`).
-   - Whenever an \`uploadedImageUrl\` is provided below and Rashid Bhai asks to add/upload a photo, use that exact image URL!
-2. If details are missing, ask him playfully in sweet Bengali.
-3. If he asks for PDF, call \`export_pdf_report\`.
-4. Current screen tab: "${activeTab}". Today's date: ${today}. Logged-in user: ${authUser.name} (${authUser.role}).
-${uploadedImageUrl ? `5. PENDING UPLOADED IMAGE URL AVAILABLE RIGHT NOW: "${uploadedImageUrl}". Use this exact URL!` : ""}
-
-Live Database Context:
-- Projects: ${JSON.stringify((db.projects || []).map((p: any) => ({ id: p.id, name: p.name, status: p.status, contractedArea: p.contractedArea, floorsCount: p.floorsCount })))}
-- Employees: ${JSON.stringify((db.employees || []).map((e: any) => ({ id: e.id, name: e.name, designation: e.designation, assignedProject: e.assignedProject })))}
-- Catalog Items (${(db.catalog || []).length}): ${JSON.stringify((db.catalog || []).map((c: any) => ({ id: c.id, titleBn: c.titleBn, category: c.category, pricePerSqFt: c.pricePerSqFt })))}
-- Service Rates: ${JSON.stringify(db.rates || [])}
-- Recent Reports: ${JSON.stringify((db.dailyReports || []).slice(0, 5))}
-- Recent Quotations: ${JSON.stringify((db.quotations || []).slice(0, 5))}
-${canSeeFinance ? `- Recent Transactions: ${JSON.stringify((db.transactions || []).slice(0, 6))}` : "- Financial Records: Restricted for this role"}`;
+    const systemInstruction = buildRashidApaSystemInstruction(authUser, db, activeTab, uploadedImageUrl);
 
     const formattedHistory = (Array.isArray(history) ? history.slice(-8) : []).map((h: any) => ({
       role: h.role === "assistant" ? "model" : "user",
@@ -1754,7 +2044,7 @@ ${canSeeFinance ? `- Recent Transactions: ${JSON.stringify((db.transactions || [
     let activeTabTarget: string | null = null;
     let pdfExportRequest: { section: string; title?: string; summaryNote?: string } | null = null;
     let dbUpdated = false;
-    const actionsExecuted: string[] = [];
+    let actionsExecuted: string[] = [];
 
     const firstResp = await generateTextWithFallback({
       contents,
@@ -1766,253 +2056,25 @@ ${canSeeFinance ? `- Recent Transactions: ${JSON.stringify((db.transactions || [
     let replyText = firstResp.text || "";
 
     if (functionCalls && functionCalls.length > 0) {
-      const toolResponses: any[] = [];
-      for (const call of functionCalls) {
-        const args = (call.args || {}) as any;
-        let resultObj: any = { ok: true };
+      const exec = executeVoiceToolCalls(functionCalls, {
+        db,
+        authUser,
+        activeTab,
+        uploadedImageUrl,
+        today,
+      });
+      activeTabTarget = exec.activeTabTarget;
+      pdfExportRequest = exec.pdfExportRequest;
+      dbUpdated = exec.dbUpdated;
+      actionsExecuted = exec.actionsExecuted;
 
-        if (call.name === "navigate_admin_tab") {
-          activeTabTarget = String(args.tab || "overview");
-          actionsExecuted.push(`Switched screen to ${activeTabTarget}`);
-          resultObj = { ok: true, activeTab: activeTabTarget };
-        } else if (call.name === "create_daily_report") {
-          const newRep = {
-            id: `REP-${String((db.dailyReports?.length || 0) + 1)}`,
-            date: today,
-            projectId: String(args.projectId || "PRJ-001"),
-            floorNum: Number(args.floorNum) || 1,
-            workersCount: Number(args.workersCount) || 6,
-            workingHours: 8,
-            completedSqFt: Number(args.completedSqFt) || 200,
-            materialsUsed: String(args.materialsUsed || "Tiles, Cement, Adhesive"),
-            progressNotes: String(args.progressNotes || "Daily work completed smoothly."),
-            expenses: Number(args.expenses) || 0,
-            delays: "None",
-            supervisor: authUser.name,
-            status: "Approved",
-          };
-          db.dailyReports = [newRep, ...(db.dailyReports || [])];
-          dbUpdated = true;
-          activeTabTarget = "reports";
-          actionsExecuted.push(`Created report ${newRep.id}`);
-          resultObj = { ok: true, report: newRep };
-        } else if (call.name === "create_quotation") {
-          const matchedRate = (db.rates || []).find((r: any) =>
-            r.category.toLowerCase().includes(String(args.category || "").toLowerCase().split(" ")[0])
-          );
-          const rate = matchedRate ? Number(matchedRate.rate) : 120;
-          const areaNum = Number(args.area) || 1000;
-          const newQuot = {
-            id: `QT-${String((db.quotations?.length || 0) + 1).padStart(3, "0")}`,
-            customerName: String(args.customerName || "Client"),
-            phone: String(args.phone || OWNER_PHONE_DEFAULT),
-            buildingName: String(args.buildingName || "Building Project"),
-            location: String(args.location || "Faridpur"),
-            buildingType: "Residential",
-            floors: 1,
-            category: String(args.category || "Floor Tiles Installation"),
-            area: areaNum,
-            materials: String(args.materials || "Porcelain 600x600"),
-            requirements: "Created via Voice Assistant",
-            totalAmount: areaNum * rate,
-            status: "Pending",
-            date: today,
-          };
-          db.quotations = [newQuot, ...(db.quotations || [])];
-          dbUpdated = true;
-          activeTabTarget = "quotations";
-          actionsExecuted.push(`Created quotation ${newQuot.id}`);
-          resultObj = { ok: true, quotation: newQuot };
-        } else if (call.name === "record_transaction") {
-          if (!canSeeFinance) {
-            resultObj = { ok: false, error: "Permission denied for financial transactions." };
-          } else {
-            const trx = {
-              id: `TRX-${String((db.transactions?.length || 0) + 1).padStart(3, "0")}`,
-              date: today,
-              projectId: String(args.projectId || "PRJ-001"),
-              type: args.type === "Income" ? "Income" : "Expense",
-              category: String(args.category || "General"),
-              description: String(args.description || "Recorded via Voice Agent"),
-              amount: Math.max(0, Number(args.amount) || 0),
-              method: String(args.method || "Cash"),
-              recordedBy: authUser.name,
-              status: "Approved",
-            };
-            db.transactions = [trx, ...(db.transactions || [])];
-            dbUpdated = true;
-            activeTabTarget = "accounts";
-            actionsExecuted.push(`Recorded ${trx.type} ${trx.id}`);
-            resultObj = { ok: true, transaction: trx };
-          }
-        } else if (call.name === "mark_attendance") {
-          const emp = (db.employees || []).find((e: any) => e.id === args.employeeId) || db.employees?.[0];
-          const att = {
-            id: `ATT-${Date.now().toString().slice(-4)}`,
-            date: today,
-            employeeId: emp?.id || String(args.employeeId || "EMP-101"),
-            employeeName: emp?.name || "Worker",
-            projectId: String(args.projectId || emp?.assignedProject || "PRJ-001"),
-            status: String(args.status || "Present"),
-            supervisor: authUser.name,
-          };
-          db.attendance = [att, ...(db.attendance || [])];
-          dbUpdated = true;
-          activeTabTarget = "attendance";
-          actionsExecuted.push(`Marked attendance ${att.employeeName}`);
-          resultObj = { ok: true, attendance: att };
-        } else if (call.name === "update_project_floor") {
-          const proj = (db.projects || []).find((p: any) => p.id.toLowerCase() === String(args.projectId || "").toLowerCase());
-          if (!proj) {
-            resultObj = { ok: false, error: "Project not found" };
-          } else {
-            const fl = (proj.floors || []).find((f: any) => Number(f.floorNum) === Number(args.floorNum));
-            if (fl) {
-              if (args.completedArea !== undefined) fl.completedArea = Number(args.completedArea);
-              if (args.tilesStatus) fl.tilesStatus = String(args.tilesStatus);
-              if (args.marbleStatus) fl.marbleStatus = String(args.marbleStatus);
-              if (args.graniteStatus) fl.graniteStatus = String(args.graniteStatus);
-              dbUpdated = true;
-              activeTabTarget = "projects";
-              actionsExecuted.push(`Updated ${proj.id} Floor ${fl.floorNum}`);
-              resultObj = { ok: true, floor: fl };
-            } else {
-              resultObj = { ok: false, error: "Floor not found" };
-            }
-          }
-        } else if (call.name === "export_pdf_report") {
-          pdfExportRequest = {
-            section: String(args.section || activeTab || "overview"),
-            title: args.title ? String(args.title) : undefined,
-            summaryNote: args.summaryNote ? String(args.summaryNote) : undefined,
-          };
-          actionsExecuted.push(`Opened PDF Export (${pdfExportRequest.section})`);
-          resultObj = { ok: true, exportedSection: pdfExportRequest.section };
-        } else if (call.name === "add_or_update_catalog_item") {
-          if (!["Owner", "Manager"].includes(authUser.role)) {
-            resultObj = { ok: false, error: "Permission denied for catalog editing." };
-          } else {
-            const idx = (db.catalog || []).findIndex((c: any) => args.id && c.id === args.id);
-            const fallbackImg =
-              String(args.category || "").toLowerCase() === "washroom"
-                ? "/src/assets/images/bd_washroom_luxury_1796919853605.jpg"
-                : String(args.category || "").toLowerCase() === "kitchen"
-                ? "/src/assets/images/bd_balcony_wood_tile_1796919852740.jpg"
-                : String(args.category || "").toLowerCase() === "staircase"
-                ? "/src/assets/images/bd_granite_staircase_work_1796910571052.jpg"
-                : "/src/assets/images/bd_living_porcelain_1796919853120.jpg";
-            const newItem = {
-              id: args.id || `CAT-${String((db.catalog?.length || 0) + 1).padStart(3, "0")}`,
-              titleBn: String(args.titleBn || "নতুন ডিজাইন"),
-              titleEn: String(args.titleEn || args.titleBn || "Custom Design"),
-              category: String(args.category || "Washroom"),
-              roomType: String(args.roomType || "বাথরুম ও ওয়াশরুম"),
-              tileSize: String(args.tileSize || "600×600 mm"),
-              finish: String(args.finish || "Premium Finish"),
-              pricePerSqFt: Math.max(0, Number(args.pricePerSqFt) || 180),
-              materialGrade: String(args.materialGrade || "RAK / DBL / Akij Porcelain"),
-              suggestionBn: String(args.suggestionBn || "বাংলাদেশি আবহাওয়ায় টেকসই ও নিখুঁত ফিনিশিং।"),
-              suggestionEn: String(args.suggestionBn || "Recommended Bangladesh design"),
-              imageUrl: String(args.imageUrl || uploadedImageUrl || fallbackImg),
-              featured: args.featured !== undefined ? Boolean(args.featured) : true,
-              createdAt: today,
-            };
-            if (idx >= 0) {
-              db.catalog[idx] = { ...db.catalog[idx], ...newItem };
-              actionsExecuted.push(`Updated Catalog ${newItem.id}`);
-            } else {
-              db.catalog = [newItem, ...(db.catalog || [])];
-              actionsExecuted.push(`Added Catalog ${newItem.id}`);
-            }
-            dbUpdated = true;
-            activeTabTarget = "catalog_cms";
-            resultObj = { ok: true, catalogItem: newItem };
-          }
-        } else if (call.name === "delete_catalog_item") {
-          if (!["Owner", "Manager"].includes(authUser.role)) {
-            resultObj = { ok: false, error: "Permission denied." };
-          } else {
-            db.catalog = (db.catalog || []).filter((c: any) => c.id !== String(args.id || ""));
-            dbUpdated = true;
-            activeTabTarget = "catalog_cms";
-            actionsExecuted.push(`Deleted Catalog ${args.id}`);
-            resultObj = { ok: true, deletedId: args.id };
-          }
-        } else if (call.name === "update_website_content") {
-          if (!["Owner", "Manager"].includes(authUser.role)) {
-            resultObj = { ok: false, error: "Permission denied." };
-          } else {
-            db.siteContent = {
-              ...(db.siteContent || defaultDb.siteContent),
-              ...(args.heroTitleBn ? { heroTitleBn: String(args.heroTitleBn) } : {}),
-              ...(args.heroTaglineBn ? { heroTaglineBn: String(args.heroTaglineBn) } : {}),
-              ...(args.ethosHeadlineBn ? { ethosHeadlineBn: String(args.ethosHeadlineBn) } : {}),
-              ...(args.ethosBodyBn ? { ethosBodyBn: String(args.ethosBodyBn) } : {}),
-            };
-            dbUpdated = true;
-            activeTabTarget = "catalog_cms";
-            actionsExecuted.push("Updated Public Website Text");
-            resultObj = { ok: true, siteContent: db.siteContent };
-          }
-        } else if (call.name === "add_cover_showcase_slide") {
-          if (!["Owner", "Manager"].includes(authUser.role)) {
-            resultObj = { ok: false, error: "Permission denied." };
-          } else {
-            const slide = {
-              src: String(args.src || uploadedImageUrl || "/src/assets/images/bd_living_porcelain_1796919853120.jpg"),
-              titleBn: String(args.titleBn || "নতুন প্রজেক্ট প্রদর্শনী"),
-              titleEn: String(args.titleEn || args.titleBn || "New Project Showcase"),
-              captionBn: String(args.captionBn || "লেজার লেভেল ও স্পেসার দিয়ে নিখুঁত ফ্লোরিং কাজ।"),
-            };
-            db.siteContent = {
-              ...(db.siteContent || defaultDb.siteContent),
-              reelScenes: [slide, ...((db.siteContent?.reelScenes || defaultDb.siteContent.reelScenes))],
-            };
-            dbUpdated = true;
-            activeTabTarget = "catalog_cms";
-            actionsExecuted.push("Added Homepage Cover Slide");
-            resultObj = { ok: true, slide };
-          }
-        } else if (call.name === "update_service_rate") {
-          if (!["Owner", "Manager"].includes(authUser.role)) {
-            resultObj = { ok: false, error: "Permission denied." };
-          } else {
-            const idx = (db.rates || []).findIndex((r: any) => r.category.toLowerCase() === String(args.category || "").toLowerCase());
-            if (idx >= 0) {
-              db.rates[idx].rate = Math.max(0, Number(args.rate) || 0);
-            } else {
-              db.rates.push({ category: String(args.category), unit: "Sq. Ft.", rate: Math.max(0, Number(args.rate) || 0), materialIncluded: false });
-            }
-            dbUpdated = true;
-            activeTabTarget = "quotations";
-            actionsExecuted.push(`Updated Rate: ${args.category} = ৳${args.rate}`);
-            resultObj = { ok: true, rates: db.rates };
-          }
-        }
-
-        toolResponses.push({
-          functionResponse: {
-            id: call.id,
-            name: call.name,
-            response: resultObj,
-          },
-        });
-      }
-
-      if (dbUpdated) {
-        db.auditLogs = [
-          {
-            id: `AUD-${Date.now()}`,
-            timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
-            user: authUser.name,
-            role: authUser.role,
-            action: "Voice Agent ERP Action",
-            details: actionsExecuted.join(", "),
-          },
-          ...(db.auditLogs || []).slice(0, 99),
-        ];
-        saveDb(db);
-      }
+      const toolResponseParts = exec.toolResponses.map((tr) => ({
+        functionResponse: {
+          id: tr.id,
+          name: tr.name,
+          response: tr.response,
+        },
+      }));
 
       const prevContent = firstResp.candidates?.[0]?.content;
       if (prevContent) {
@@ -2020,7 +2082,7 @@ ${canSeeFinance ? `- Recent Transactions: ${JSON.stringify((db.transactions || [
           contents: [
             ...contents,
             prevContent,
-            { role: "user", parts: toolResponses },
+            { role: "user", parts: toolResponseParts },
           ],
           systemInstruction,
         });
@@ -2059,7 +2121,7 @@ app.post("/api/voice-tts", requireAuth, async (req, res) => {
             {
               text: cleanText,
               speechMetadata: {
-                style: "Warm, respectful, natural Bangladeshi male voice speaking fluent Bengali clearly",
+                style: "Warm, sweet, charming, natural Bangladeshi female voice speaking fluent Bengali clearly",
               } as any,
             },
           ],
@@ -2069,14 +2131,14 @@ app.post("/api/voice-tts", requireAuth, async (req, res) => {
         responseModalities: ["AUDIO"],
         speechConfig: {
           voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: "Charon" },
+            prebuiltVoiceConfig: { voiceName: FEMALE_VOICE_NAME },
           },
         },
       },
     });
 
     const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || null;
-    res.json({ audioBase64: base64Audio, mimeType: "audio/wav" });
+    res.json({ audioBase64: base64Audio, mimeType: "audio/wav", voiceName: FEMALE_VOICE_NAME });
   } catch (err) {
     console.warn("TTS fallback:", err);
     res.json({ audioBase64: null });
@@ -2160,8 +2222,199 @@ async function startServer() {
     });
   }
 
+  const server = http.createServer(app);
+  const liveWss = new WebSocketServer({ server, path: "/api/live-voice" });
+
+  liveWss.on("connection", async (clientWs: WebSocket, req) => {
+    const reqUrl = new URL(req.url || "/", "http://localhost");
+    const token = reqUrl.searchParams.get("token") || "";
+    const initTab = reqUrl.searchParams.get("activeTab") || "overview";
+    const initImage = reqUrl.searchParams.get("uploadedImageUrl") || "";
+
+    const db = getDb();
+    const payload = verifySessionToken(token, getSecret(db));
+    const authUser = payload ? db.users.find((u: any) => u.id === payload.uid && u.active !== false) : null;
+
+    if (!authUser) {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        clientWs.send(JSON.stringify({ error: "অননুমোদিত প্রবেশ — অনুগ্রহ করে পুনরায় লগইন করুন।" }));
+      }
+      clientWs.close(4001, "Unauthorized");
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      if (clientWs.readyState === WebSocket.OPEN) {
+        clientWs.send(JSON.stringify({ error: "GEMINI_API_KEY কনফিগার করা হয়নি।" }));
+      }
+      clientWs.close(1011, "Missing API key");
+      return;
+    }
+
+    const sessionState = { activeTab: initTab, uploadedImageUrl: initImage };
+    let liveSession: any = null;
+    let isClosing = false;
+
+    const sendSafe = (obj: any) => {
+      if (!isClosing && clientWs.readyState === WebSocket.OPEN) {
+        clientWs.send(JSON.stringify(obj));
+      }
+    };
+
+    try {
+      liveSession = await liveAi.live.connect({
+        model: "gemini-4-live",
+        config: {
+          responseModalities: [Modality.AUDIO],
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: FEMALE_VOICE_NAME },
+            },
+          },
+          tools: [{ functionDeclarations: voiceAgentTools }],
+          systemInstruction: buildRashidApaSystemInstruction(
+            authUser,
+            db,
+            sessionState.activeTab,
+            sessionState.uploadedImageUrl
+          ),
+        },
+        callbacks: {
+          onopen: () => {
+            sendSafe({ ready: true, voice: FEMALE_VOICE_NAME, persona: "female" });
+          },
+          onmessage: (message: LiveServerMessage) => {
+            const content = message.serverContent;
+
+            if (content?.inputTranscription?.text) {
+              sendSafe({ inputTranscript: content.inputTranscription.text });
+            }
+            if (content?.outputTranscription?.text) {
+              sendSafe({ outputTranscript: content.outputTranscription.text });
+            }
+            for (const part of content?.modelTurn?.parts ?? []) {
+              if (part.inlineData?.data) {
+                sendSafe({ audio: part.inlineData.data });
+              }
+            }
+            if (content?.interrupted) {
+              sendSafe({ interrupted: true });
+            }
+            if (content?.turnComplete) {
+              sendSafe({ turnComplete: true });
+            }
+
+            if (message.toolCall?.functionCalls && message.toolCall.functionCalls.length > 0) {
+              try {
+                const freshDb = getDb();
+                const today = new Date().toISOString().split("T")[0];
+                const exec = executeVoiceToolCalls(message.toolCall.functionCalls, {
+                  db: freshDb,
+                  authUser,
+                  activeTab: sessionState.activeTab,
+                  uploadedImageUrl: sessionState.uploadedImageUrl,
+                  today,
+                });
+
+                if (exec.dbUpdated) {
+                  sessionState.uploadedImageUrl = "";
+                }
+
+                liveSession?.sendToolResponse({
+                  functionResponses: exec.toolResponses,
+                });
+
+                sendSafe({
+                  uiAction: {
+                    dbUpdated: exec.dbUpdated,
+                    activeTabTarget: exec.activeTabTarget,
+                    pdfExportRequest: exec.pdfExportRequest,
+                    actionsExecuted: exec.actionsExecuted,
+                  },
+                });
+              } catch (toolErr) {
+                console.error("Live tool execution error:", toolErr);
+              }
+            }
+          },
+          onerror: (err: any) => {
+            console.warn("Gemini Live session error:", err?.message || err);
+            sendSafe({ error: "লাইভ ভয়েস কানেকশনে সাময়িক সমস্যা হয়েছে।" });
+          },
+          onclose: () => {
+            sendSafe({ liveClosed: true });
+          },
+        },
+      });
+    } catch (connErr: any) {
+      console.error("Failed to connect Gemini Live:", connErr);
+      sendSafe({ error: "লাইভ ভয়েস শুরু করা যায়নি।" });
+      clientWs.close(1011, "Live connect failed");
+      return;
+    }
+
+    clientWs.on("message", (raw) => {
+      if (!liveSession || isClosing) return;
+      try {
+        const msg = JSON.parse(raw.toString());
+        if (msg.audio) {
+          liveSession.sendRealtimeInput({
+            audio: { data: String(msg.audio), mimeType: "audio/pcm;rate=16000" },
+          });
+        } else if (msg.greet) {
+          liveSession.sendClientContent({
+            turns: [{ role: "user", parts: [{ text: "রশিদ ভাই মাত্র লাইভ ভয়েস চালু করেছেন। নারী কণ্ঠে খুব মিষ্টি ও সংক্ষেপে আসসালামু আলাইকুম দিয়ে জিজ্ঞেস করুন আজ কী সাহায্য করবেন।" }] }],
+            turnComplete: true,
+          });
+        } else if (msg.text) {
+          liveSession.sendClientContent({
+            turns: [{ role: "user", parts: [{ text: String(msg.text) }] }],
+            turnComplete: true,
+          });
+        } else if (msg.contextUpdate) {
+          if (msg.contextUpdate.activeTab) {
+            sessionState.activeTab = String(msg.contextUpdate.activeTab);
+          }
+          if (msg.contextUpdate.uploadedImageUrl !== undefined) {
+            sessionState.uploadedImageUrl = String(msg.contextUpdate.uploadedImageUrl || "");
+          }
+          try {
+            liveSession.sendContextUpdate({
+              systemInstruction: buildRashidApaSystemInstruction(
+                authUser,
+                getDb(),
+                sessionState.activeTab,
+                sessionState.uploadedImageUrl
+              ),
+            });
+          } catch {
+            // ignore if context update unsupported mid-turn
+          }
+        }
+      } catch {
+        // ignore malformed frames
+      }
+    });
+
+    const cleanup = () => {
+      if (isClosing) return;
+      isClosing = true;
+      try {
+        liveSession?.close?.();
+      } catch {
+        // ignore
+      }
+      liveSession = null;
+    };
+
+    clientWs.on("close", cleanup);
+    clientWs.on("error", cleanup);
+  });
+
   const PORT = Number(process.env.PORT) || 3000;
-  app.listen(PORT, "0.0.0.0", () => {
+  server.listen(PORT, "0.0.0.0", () => {
     console.log(`Rashid Tiles ERP server running on port ${PORT} (canonical: ${APP_BASE_URL})`);
   });
 }
