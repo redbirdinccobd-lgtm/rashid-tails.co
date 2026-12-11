@@ -43,7 +43,14 @@ import {
   LayoutGrid,
   Edit3,
   Cloud,
-  LogOut
+  LogOut,
+  Menu,
+  Package,
+  ShoppingCart,
+  ListChecks,
+  ClipboardCheck,
+  FolderOpen,
+  ArrowLeft
 } from "lucide-react";
 import {
   auth,
@@ -59,6 +66,28 @@ import {
 } from "./firebase";
 import { VisitingCardSection } from "./VisitingCardSection";
 import { LiveVoiceOrbHUD, LiveWaveIcon, type VoiceMessageItem, type LiveUiAction } from "./LiveVoiceOrbHUD";
+import { CompactAiWorkspace, type CompactWorkspaceHistoryItem } from "./CompactAiWorkspace";
+import type {
+  ExecutionStepItem,
+  PendingConfirmation,
+  ScreenContext,
+  UiDirective,
+} from "./workspaceTypes";
+import {
+  DashboardOverviewPanel,
+  ProjectsAndFloorsPanel,
+  HrEmployeesPanel,
+  DailyReportsPanel,
+  TasksWorkflowPanel,
+} from "./ErpModulesPart1";
+import {
+  InventoryAndProcurementPanel,
+  FinanceAccountsPanel,
+  DocumentsCenterPanel,
+  ClientsCrmPanel,
+  QualityInspectionPanel,
+  AiControlCenterPanel,
+} from "./ErpModulesPart2";
 
 const OFFICIAL_LOGO = "/assets/aistudio/a_clean_modern_glossy_corporate_logo_branding_im_0bb95c00.png";
 const DEFAULT_OWNER_PHOTO = "/assets/aistudio/file_000000009100821180f0187881aef125_356de7fc.png";
@@ -3202,6 +3231,9 @@ function PrivateAdminPortal({
   firebaseAuthReady
 }: any) {
   const [adminTab, setAdminTab] = useState("overview");
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [staffResetPw, setStaffResetPw] = useState<Record<string, string>>({});
+  const [userAdminMsg, setUserAdminMsg] = useState("");
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -3218,6 +3250,22 @@ function PrivateAdminPortal({
     { role: "assistant", text: "আসসালামু আলাইকুম রশিদ ভাই! আমি রশিদ এআই বিজনেস অ্যাসিস্ট্যান্ট। অনুমোদিত ডেটাবেস থেকে প্রজেক্ট অগ্রগতি, খরচ বা কর্মী তথ্য জানতে প্রশ্ন করুন।" }
   ]);
   const [aiLoading, setAiLoading] = useState(false);
+
+  // Live Workspace & Screen Context State
+  const [screenContext, setScreenContext] = useState<ScreenContext>({ activeTab: "overview" });
+  const [activeUiDirective, setActiveUiDirective] = useState<UiDirective | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState("");
+  const [workspaceSteps, setWorkspaceSteps] = useState<ExecutionStepItem[]>([]);
+  const [workspaceHistory, setWorkspaceHistory] = useState<CompactWorkspaceHistoryItem[]>([
+    {
+      id: "init-ws",
+      role: "assistant",
+      text: "আসসালামু আলাইকুম রশিদ ভাই! লাইভ ওয়ার্কস্পেস প্রস্তুত — মুখে বলুন বা লিখে নির্দেশ দিন, আমি স্ক্রিনেই কাজ করে দেখাবো।",
+    },
+  ]);
+  const [pendingConfirmAction, setPendingConfirmAction] = useState<PendingConfirmation | null>(null);
 
   // Real-Time Bengali Live Voice Agent ("রশিদ আপা")
   const [voiceDockOpen, setVoiceDockOpen] = useState(false);
@@ -3306,6 +3354,80 @@ function PrivateAdminPortal({
       }
     }
   }, [adminDb]);
+
+  useEffect(() => {
+    setScreenContext((prev) => (prev.activeTab === adminTab ? prev : { ...prev, activeTab: adminTab }));
+  }, [adminTab]);
+
+  const updateScreenContext = useCallback((patch: Partial<ScreenContext>) => {
+    setScreenContext((prev) => {
+      const next = { ...prev, ...patch };
+      if (
+        next.activeTab === prev.activeTab &&
+        next.selectedProjectId === prev.selectedProjectId &&
+        next.selectedFloorNum === prev.selectedFloorNum &&
+        next.searchQuery === prev.searchQuery
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+
+  // Authenticated Real-Time WebSocket Synchronization (/api/erp-sync) with auto-reconnect
+  useEffect(() => {
+    if (!authToken || !currentUser) return;
+    let cancelled = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectAttempt = 0;
+
+    const connectSync = () => {
+      if (cancelled) return;
+      const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${wsProto}//${window.location.host}/api/erp-sync?token=${encodeURIComponent(authToken)}`);
+
+      ws.onopen = () => {
+        if (reconnectAttempt > 0 && !cancelled) {
+          void fetchAdminData(authToken);
+          refreshPublic();
+        }
+        reconnectAttempt = 0;
+      };
+
+      ws.onmessage = (ev) => {
+        if (cancelled) return;
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "db:updated") {
+            void fetchAdminData(authToken);
+            refreshPublic();
+          }
+        } catch {
+          // ignore malformed sync event
+        }
+      };
+
+      ws.onclose = () => {
+        if (cancelled) return;
+        reconnectAttempt += 1;
+        const delayMs = Math.min(8000, 1000 * Math.pow(1.6, Math.min(reconnectAttempt, 5)));
+        reconnectTimer = setTimeout(connectSync, delayMs);
+      };
+    };
+
+    connectSync();
+
+    return () => {
+      cancelled = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      try {
+        ws?.close();
+      } catch {
+        // ignore
+      }
+    };
+  }, [authToken, currentUser, fetchAdminData, refreshPublic]);
 
   useEffect(() => {
     return () => {
@@ -3465,6 +3587,125 @@ function PrivateAdminPortal({
         return;
       }
 
+      if (sec === "inventory") {
+        const mats = adminDb.materials || [];
+        const totalVal = mats.reduce((a: number, m: any) => a + Number(m.stockQty || 0) * Number(m.unitCost || 0), 0);
+        setPdfExportData({
+          title: customTitle || "মালামাল ও ইনভেন্টরি স্টক রিপোর্ট (Inventory)",
+          subtitle: "গুদাম মজুদ, সতর্কতা সীমা ও স্টক মূল্যায়ন",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "মোট উপাদান", value: `${mats.length}টি` },
+            { label: "স্টক মূল্য", value: `৳ ${totalVal.toLocaleString()}` }
+          ],
+          columns: ["আইডি ও নাম", "ক্যাটাগরি", "বর্তমান স্টক", "সতর্কতা সীমা", "একক দর", "অবস্থান"],
+          rows: mats.map((m: any) => [
+            `${m.id} · ${m.name}`,
+            m.category,
+            `${m.stockQty} ${m.unit}`,
+            `${m.minStockThreshold} ${m.unit}`,
+            `৳ ${Number(m.unitCost).toLocaleString()}`,
+            m.warehouseLocation || "-"
+          ]),
+          summaryNote: customNote
+        });
+        return;
+      }
+
+      if (sec === "procurement") {
+        const pos = adminDb.purchaseOrders || [];
+        setPdfExportData({
+          title: customTitle || "ক্রয় আদেশ ও সাপ্লায়ার রিপোর্ট (Purchase Orders)",
+          subtitle: "সাপ্লায়ার অর্ডার ও ডেলিভারি বিবরণী",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "মোট PO", value: `${pos.length}টি` },
+            { label: "মোট ক্রয় মূল্য", value: `৳ ${pos.reduce((a: number, p: any) => a + Number(p.totalAmount || 0), 0).toLocaleString()}` }
+          ],
+          columns: ["PO আইডি ও তারিখ", "সাপ্লায়ার", "উপাদান", "পরিমাণ", "মোট মূল্য", "অবস্থা"],
+          rows: pos.map((p: any) => [
+            `${p.id} (${p.date})`,
+            p.supplierName,
+            p.materialName,
+            `${p.qty}`,
+            `৳ ${Number(p.totalAmount).toLocaleString()}`,
+            p.status
+          ]),
+          summaryNote: customNote
+        });
+        return;
+      }
+
+      if (sec === "quality") {
+        const ins = adminDb.inspections || [];
+        setPdfExportData({
+          title: customTitle || "সাইট কোয়ালিটি পরিদর্শন রিপোর্ট (Quality Control)",
+          subtitle: "ফ্লোর লেভেল, গ্রাউটিং ও কোয়ালিটি স্কোর",
+          generatedAt: nowStr,
+          kpis: [{ label: "মোট পরিদর্শন", value: `${ins.length}টি` }],
+          columns: ["আইডি ও তারিখ", "প্রজেক্ট ও ফ্লোর", "ক্যাটাগরি", "স্কোর", "অবস্থা", "পরিদর্শক"],
+          rows: ins.map((i: any) => [
+            `${i.id} (${i.date})`,
+            `${i.projectId} · Floor ${i.floorNum}`,
+            i.category,
+            `${i.scorePercent}%`,
+            i.status,
+            i.inspector
+          ]),
+          summaryNote: customNote
+        });
+        return;
+      }
+
+      if (sec === "tasks") {
+        const tasks = adminDb.tasks || [];
+        setPdfExportData({
+          title: customTitle || "টাস্ক ও ওয়ার্কফ্লো শিডিউল রিপোর্ট",
+          subtitle: "চলমান ও সম্পন্ন সাইট টাস্কসমূহ",
+          generatedAt: nowStr,
+          kpis: [{ label: "মোট টাস্ক", value: `${tasks.length}টি` }],
+          columns: ["আইডি ও শিরোনাম", "প্রজেক্ট", "দায়িত্বপ্রাপ্ত", "অগ্রাধিকার", "তারিখ", "অবস্থা"],
+          rows: tasks.map((t: any) => [
+            `${t.id} · ${t.title}`,
+            `${t.projectId} F${t.floorNum}`,
+            t.assignedToName,
+            t.priority,
+            t.dueDate,
+            t.status
+          ]),
+          summaryNote: customNote
+        });
+        return;
+      }
+
+      if (sec === "clients") {
+        const custs = adminDb.customers || [];
+        setPdfExportData({
+          title: customTitle || "ক্লায়েন্ট CRM ডিরেক্টরি",
+          subtitle: "গ্রাহক ও ভবনের বিবরণী",
+          generatedAt: nowStr,
+          kpis: [{ label: "মোট ক্লায়েন্ট", value: `${custs.length} জন` }],
+          columns: ["আইডি", "নাম", "মোবাইল", "ভবন", "লোকেশন", "নিবন্ধন"],
+          rows: custs.map((c: any) => [c.id, c.name, c.phone, c.buildingName || "-", c.location, c.registeredDate]),
+          summaryNote: customNote
+        });
+        return;
+      }
+
+      if (sec === "documents") {
+        const docs = (adminDb.documents || []).filter((d: any) => !d.archived);
+        setPdfExportData({
+          title: customTitle || "ডকুমেন্ট ভল্ট ইনডেক্স",
+          subtitle: "প্রজেক্ট ও স্টাফ ডকুমেন্ট তালিকা",
+          generatedAt: nowStr,
+          kpis: [{ label: "সক্রিয় ডকুমেন্ট", value: `${docs.length}টি` }],
+          columns: ["আইডি", "ফোল্ডার", "শিরোনাম", "এনটিটি", "সাইজ", "তারিখ"],
+          rows: docs.map((d: any) => [d.id, d.folderType || "Project", d.title, d.entityId || d.projectId, d.size, d.uploadDate]),
+          summaryNote: customNote
+        });
+        return;
+      }
+
       // Default: overview / projects / custom
       setPdfExportData({
         title: customTitle || "রশিদ টাইলস — প্রজেক্ট ও অপারেশনস সামারি রিপোর্ট",
@@ -3590,8 +3831,21 @@ function PrivateAdminPortal({
         await fetchAdminData(authToken);
         refreshPublic();
       }
-      if (action.activeTabTarget) {
-        setAdminTab(action.activeTabTarget);
+      const nextTab = action.uiDirective?.targetTab || action.activeTabTarget;
+      if (nextTab) {
+        setAdminTab(nextTab);
+      }
+      if (action.uiDirective) {
+        setActiveUiDirective({
+          ...action.uiDirective,
+          nonce: Date.now(),
+        });
+      }
+      if (Array.isArray(action.executionSteps) && action.executionSteps.length > 0) {
+        setWorkspaceSteps(action.executionSteps);
+      }
+      if (action.requiresConfirmation) {
+        setPendingConfirmAction(action.requiresConfirmation);
       }
       if (action.pdfExportRequest) {
         openPdfExport(
@@ -3603,6 +3857,128 @@ function PrivateAdminPortal({
     },
     [authToken, fetchAdminData, openPdfExport, refreshPublic]
   );
+
+  const sendCompactWorkspaceCommand = useCallback(
+    async (rawText: string) => {
+      const clean = rawText.trim();
+      if (!clean || workspaceBusy) return;
+      setWorkspaceBusy(true);
+      setWorkspaceError("");
+      setPendingConfirmAction(null);
+      setWorkspaceSteps([
+        { id: "ws-1", label: "স্ক্রিন কনটেক্সট বিশ্লেষণ করা হচ্ছে...", status: "active" },
+        { id: "ws-2", label: "সার্ভার ও মডিউল প্রস্তুত হচ্ছে...", status: "pending" },
+      ]);
+
+      const nextHist: CompactWorkspaceHistoryItem[] = [
+        ...workspaceHistory,
+        { id: `u-${Date.now()}`, role: "user", text: clean },
+      ];
+      setWorkspaceHistory(nextHist);
+
+      try {
+        const res = await fetch("/api/ai-control-center", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({
+            message: clean,
+            history: nextHist.slice(-8).map((h) => ({ role: h.role, text: h.text })),
+            activeTab: adminTab,
+            screenContext,
+            uploadedImageUrl: pendingVoiceImageUrl || "",
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const errMsg = data.error || "কমান্ড সম্পন্ন করা যায়নি।";
+          setWorkspaceError(errMsg);
+          setWorkspaceSteps([{ id: "ws-err", label: errMsg, status: "error" }]);
+          return;
+        }
+
+        await applyLiveUiAction({
+          dbUpdated: data.dbUpdated,
+          activeTabTarget: data.activeTabTarget,
+          pdfExportRequest: data.pdfExportRequest,
+          actionsExecuted: data.actionsExecuted,
+          uiDirective: data.uiDirective,
+          executionSteps:
+            Array.isArray(data.executionSteps) && data.executionSteps.length > 0
+              ? data.executionSteps
+              : [{ id: "ws-done", label: "অপারেশন সম্পন্ন হয়েছে", status: "done" }],
+          requiresConfirmation: data.requiresConfirmation || null,
+        });
+
+        setWorkspaceHistory((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: "assistant",
+            text: data.reply || "কাজ সম্পন্ন হয়েছে।",
+            actions: data.actionsExecuted || [],
+            targetTab: data.uiDirective?.targetTab || data.activeTabTarget || null,
+          },
+        ]);
+      } catch {
+        const netErr = "নেটওয়ার্ক ত্রুটি — অনুগ্রহ করে পুনরায় চেষ্টা করুন।";
+        setWorkspaceError(netErr);
+        setWorkspaceSteps([{ id: "ws-net", label: netErr, status: "error" }]);
+      } finally {
+        setWorkspaceBusy(false);
+      }
+    },
+    [adminTab, applyLiveUiAction, authToken, pendingVoiceImageUrl, screenContext, workspaceBusy, workspaceHistory]
+  );
+
+  const handleConfirmPendingAction = useCallback(async () => {
+    if (!pendingConfirmAction || workspaceBusy) return;
+    const actionToRun = pendingConfirmAction;
+    setWorkspaceBusy(true);
+    setWorkspaceError("");
+    try {
+      const res = await fetch("/api/ai-control-center", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          confirmedAction: { name: actionToRun.name, args: actionToRun.args },
+          activeTab: adminTab,
+          screenContext,
+        }),
+      });
+      const data = await res.json();
+      setPendingConfirmAction(null);
+      if (!res.ok) {
+        setWorkspaceError(data.error || "অনুমোদিত অ্যাকশন ব্যর্থ হয়েছে।");
+        return;
+      }
+      await applyLiveUiAction({
+        dbUpdated: data.dbUpdated,
+        activeTabTarget: data.activeTabTarget,
+        pdfExportRequest: data.pdfExportRequest,
+        actionsExecuted: data.actionsExecuted,
+        uiDirective: data.uiDirective,
+        executionSteps: data.executionSteps || [
+          { id: "c-done", label: "অনুমোদিত অ্যাকশন সম্পন্ন ও সিঙ্ক হয়েছে", status: "done" },
+        ],
+      });
+      const doneText = data.reply || "অনুমোদিত অ্যাকশন সফলভাবে সম্পন্ন হয়েছে।";
+      setWorkspaceHistory((prev) => [
+        ...prev,
+        { id: `c-${Date.now()}`, role: "assistant", text: doneText, actions: data.actionsExecuted || [] },
+      ]);
+      setVoiceMessages((prev) => [...prev, { role: "assistant", text: doneText, actions: data.actionsExecuted || [] }]);
+    } catch {
+      setWorkspaceError("কনফার্মেশন পাঠাতে নেটওয়ার্ক সমস্যা হয়েছে।");
+    } finally {
+      setWorkspaceBusy(false);
+    }
+  }, [adminTab, applyLiveUiAction, authToken, pendingConfirmAction, screenContext, workspaceBusy]);
 
   const sendVoiceCommand = useCallback(
     async (spokenText: string) => {
@@ -3624,6 +4000,7 @@ function PrivateAdminPortal({
             message: clean,
             history: nextHistory.slice(-8),
             activeTab: adminTab,
+            screenContext,
             uploadedImageUrl: pendingVoiceImageUrl || undefined
           })
         });
@@ -3640,6 +4017,9 @@ function PrivateAdminPortal({
           activeTabTarget: data.activeTabTarget,
           pdfExportRequest: data.pdfExportRequest,
           actionsExecuted: data.actionsExecuted,
+          uiDirective: data.uiDirective,
+          executionSteps: data.executionSteps,
+          requiresConfirmation: data.requiresConfirmation,
         });
 
         const reply = data.reply || "জি রশিদ ভাই, বলুন আর কিভাবে সহযোগিতা করবো?";
@@ -3655,7 +4035,7 @@ function PrivateAdminPortal({
         setVoiceThinking(false);
       }
     },
-    [adminTab, applyLiveUiAction, authToken, pendingVoiceImageUrl, speakBengali, voiceMessages, voiceThinking]
+    [adminTab, applyLiveUiAction, authToken, pendingVoiceImageUrl, screenContext, speakBengali, voiceMessages, voiceThinking]
   );
 
   const activateVoiceAgent = () => {
@@ -4103,288 +4483,348 @@ function PrivateAdminPortal({
 
   const origin = CLIENT_APP_BASE_URL;
 
+  const navGroups = [
+    {
+      title: "MAIN WORKSPACE",
+      items: [
+        { id: "overview", label: "ড্যাশবোর্ড ওভারভিউ", icon: Layers },
+        { id: "projects", label: "প্রজেক্ট ও ফ্লোর ট্র্যাকিং", icon: Building2 },
+        { id: "tasks", label: "টাস্ক ও ওয়ার্কফ্লো", icon: ListChecks },
+      ],
+    },
+    {
+      title: "SITE, QUALITY & HR",
+      items: [
+        { id: "employees", label: "কর্মী, হাজিরা ও পে-রোল", icon: Users },
+        { id: "reports", label: "দৈনিক সাইট রিপোর্ট", icon: FileText },
+        { id: "quality", label: "কোয়ালিটি ও পরিদর্শন", icon: ClipboardCheck },
+      ],
+    },
+    {
+      title: "INVENTORY & FINANCE",
+      items: [
+        { id: "inventory", label: "মালামাল ও ইনভেন্টরি", icon: Package },
+        { id: "procurement", label: "সাপ্লায়ার ও ক্রয় আদেশ", icon: ShoppingCart },
+        { id: "accounts", label: "অ্যাকাউন্টস ও ইনভয়েস", icon: DollarSign },
+        { id: "quotations", label: "রেট ও কোটেশন", icon: Calculator },
+      ],
+    },
+    {
+      title: "DOCS, CRM & AI",
+      items: [
+        { id: "documents", label: "ডকুমেন্ট ভল্ট", icon: FolderOpen },
+        { id: "clients", label: "ক্লায়েন্ট CRM", icon: UserCircle2 },
+        { id: "catalog_cms", label: "ক্যাটালগ ও সাইট CMS", icon: LayoutGrid },
+        { id: "ai", label: "AI কন্ট্রোল সেন্টার", icon: Bot },
+        { id: "urls", label: "শর্ট ইউআরএল ও ক্লাউড", icon: Link2 },
+        { id: "owner", label: "মালিক, RBAC ও অডিট", icon: ShieldCheck },
+      ],
+    },
+  ];
+
+  const allNavItems = navGroups.flatMap((g) => g.items);
+  const currentTabTitle = allNavItems.find((i) => i.id === adminTab)?.label || "অপারেশনস ড্যাশবোর্ড";
+  const selectErpTab = (tabId: string) => {
+    setAdminTab(tabId);
+    setMobileDrawerOpen(false);
+  };
+
+  const handleResetStaffPassword = async (userId: string) => {
+    const newPassword = (staffResetPw[userId] || "").trim();
+    if (newPassword.length < 8) {
+      setUserAdminMsg("পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।");
+      return;
+    }
+    const res = await fetch("/api/admin/users/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ userId, newPassword }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setUserAdminMsg(data.error || "পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে।");
+    } else {
+      setUserAdminMsg("স্টাফ পাসওয়ার্ড সফলভাবে রিসেট হয়েছে।");
+      setStaffResetPw((p) => ({ ...p, [userId]: "" }));
+      await fetchAdminData(authToken);
+    }
+  };
+
+  const handleUpdateUserRoleOrActive = async (userId: string, patch: { role?: string; active?: boolean }) => {
+    const res = await fetch("/api/admin/users/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ userId, ...patch }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setUserAdminMsg(data.error || "অনুমতি পরিবর্তন করা যায়নি।");
+    } else {
+      setUserAdminMsg("ইউজার অনুমতি হালনাগাদ হয়েছে।");
+      await fetchAdminData(authToken);
+    }
+  };
+
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-multilayer-luxury text-[#F5F0E9]">
-      <aside className="no-print w-full md:w-64 bg-[#0A1324]/95 border-r border-white/10 p-4 flex flex-col justify-between shrink-0">
-        <div className="space-y-6">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[#080E1C] text-[#F4F6FA] relative overflow-x-hidden">
+      {/* Subtle Glass Logo Watermark (Non-intrusive, background only) */}
+      <div className="no-print pointer-events-none fixed inset-0 flex items-center justify-center z-0 overflow-hidden">
+        <img
+          src={OFFICIAL_LOGO}
+          alt=""
+          className="w-72 h-72 sm:w-96 sm:h-96 object-contain opacity-[0.035] select-none"
+        />
+      </div>
+
+      {/* Desktop Collapsible Sidebar */}
+      <aside className="no-print hidden lg:flex w-64 bg-[#0B1224]/95 backdrop-blur-xl border-r border-[#D6AE55]/20 p-4 flex-col justify-between shrink-0 z-10">
+        <div className="space-y-5 overflow-y-auto pr-1">
           <div className="flex items-center gap-3 pb-4 border-b border-white/10">
             <img
               src={currentUser.role === "Owner" ? (adminDb.ownerProfile?.photoUrl || DEFAULT_OWNER_PHOTO) : OFFICIAL_LOGO}
               alt={currentUser.name}
-              className="w-10 h-10 object-cover object-top rounded-lg border border-[#C49336]/70 bg-[#140A12]"
+              className="w-10 h-10 object-cover object-top rounded-xl border border-[#D6AE55]/70 bg-[#080E1C]"
             />
             <div className="min-w-0">
               <div className="text-xs font-bold text-white truncate">{currentUser.name}</div>
-              <div className="text-[11px] text-[#D9B66F] truncate">{currentUser.role}</div>
+              <div className="text-[11px] text-[#D6AE55] truncate">{currentUser.role}</div>
             </div>
           </div>
 
           <nav className="space-y-4 text-xs">
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">MAIN</div>
-              <div className="space-y-1">
-                {[
-                  { id: "overview", label: "ড্যাশবোর্ড ওভারভিউ", icon: Layers },
-                  { id: "projects", label: "প্রজেক্ট ও ফ্লোর ট্র্যাকিং", icon: Building2 }
-                ].map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => setAdminTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
-                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
-                    }`}
-                  >
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                ))}
+            {navGroups.map((group) => (
+              <div key={group.title}>
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[#D6AE55]/80 px-3 mb-1.5">
+                  {group.title}
+                </div>
+                <div className="space-y-1">
+                  {group.items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectErpTab(item.id)}
+                      className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors ${
+                        adminTab === item.id || (adminTab === "attendance" && item.id === "employees")
+                          ? "bg-[#D6AE55] text-[#080E1C] font-bold shadow"
+                          : "text-slate-300 hover:bg-white/5"
+                      }`}
+                    >
+                      <item.icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">MANAGEMENT</div>
-              <div className="space-y-1">
-                {[
-                  { id: "catalog_cms", label: "ক্যাটালগ ও সাইট CMS", icon: LayoutGrid },
-                  { id: "employees", label: "কর্মী ও আইডি কার্ড", icon: Users },
-                  { id: "attendance", label: "হাজিরা ও পে-রোল", icon: CalendarCheck },
-                  { id: "reports", label: "দৈনিক কাজের রিপোর্ট", icon: FileText }
-                ].map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => setAdminTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
-                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
-                    }`}
-                  >
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">FINANCE</div>
-              <div className="space-y-1">
-                {[
-                  { id: "quotations", label: "রেট ও কোটেশন", icon: Calculator },
-                  { id: "accounts", label: "অ্যাকাউন্টস ও লেজার", icon: DollarSign }
-                ].map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => setAdminTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
-                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
-                    }`}
-                  >
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">DOCUMENTS</div>
-              <div className="space-y-1">
-                {[
-                  { id: "documents", label: "ডকুমেন্ট ভল্ট", icon: FileSpreadsheet }
-                ].map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => setAdminTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
-                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
-                    }`}
-                  >
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[10px] uppercase font-bold tracking-wider text-[#D9B66F]/80 px-3 mb-1.5">AI & SETTINGS</div>
-              <div className="space-y-1">
-                {[
-                  { id: "ai", label: "রশিদ এআই অ্যাসিস্ট্যান্ট", icon: Bot },
-                  { id: "urls", label: "কাস্টম ইউআরএল ও ডিপ্লয়", icon: Link2 },
-                  { id: "owner", label: "মালিকের প্রোফাইল ও অডিট", icon: ShieldCheck }
-                ].map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => setAdminTab(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${
-                      adminTab === item.id ? "bg-[#C49336] text-[#090E1A] font-bold shadow" : "text-slate-300 hover:bg-white/5"
-                    }`}
-                  >
-                    <item.icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            ))}
           </nav>
         </div>
 
         <div className="pt-4 border-t border-white/10 space-y-2">
           <button
+            type="button"
             onClick={activateVoiceAgent}
-            className="w-full py-2.5 bg-gradient-to-r from-[#0F3556] to-[#124B64] hover:from-[#14446E] hover:to-[#165C7A] text-white text-xs font-bold rounded-lg border border-sky-400/40 flex items-center justify-center gap-2 shadow-md"
+            className="w-full min-h-[42px] py-2 bg-gradient-to-r from-[#0F3556] to-[#124B64] hover:from-[#14446E] hover:to-[#165C7A] text-white text-xs font-bold rounded-xl border border-sky-400/40 flex items-center justify-center gap-2 shadow-md"
           >
-            <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4 text-[#D9B66F]" />
+            <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4 text-[#D6AE55]" />
             <span>রশিদ আপা (লাইভ ভয়েস)</span>
           </button>
           <button
+            type="button"
             onClick={() => navigate("/")}
-            className="w-full py-2 bg-[#102B4E] hover:bg-[#173B6B] text-slate-200 text-xs font-medium rounded-lg"
+            className="w-full min-h-[40px] py-2 bg-[#121B30] hover:bg-[#192644] text-slate-200 text-xs font-medium rounded-xl"
           >
             পাবলিক সাইট দেখুন
           </button>
           <button
+            type="button"
             onClick={handleLogout}
-            className="w-full py-2 bg-red-950/60 hover:bg-red-900/70 text-red-200 text-xs font-semibold rounded-lg border border-red-800/40"
+            className="w-full min-h-[40px] py-2 bg-red-950/60 hover:bg-red-900/70 text-red-200 text-xs font-semibold rounded-xl border border-red-800/40"
           >
             লগআউট
           </button>
         </div>
       </aside>
 
-      <main className="no-print flex-1 p-5 md:p-8 overflow-y-auto space-y-6 pb-28">
-        {/* Global Top ERP Action Bar: Voice Agent Trigger + Universal PDF Export */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#091120]/80 border border-[#D9B66F]/25 rounded-xl px-4 py-3">
-          <div className="flex items-center gap-2 text-xs text-slate-300">
-            <Sparkles className="w-4 h-4 text-[#D9B66F]" />
-            <span>
-              স্বাগতম <strong className="text-white">{currentUser.name}</strong> · রিয়েল-টাইম বাংলা ভয়েস কমান্ড ও তাৎক্ষণিক PDF রিপোর্ট সক্রিয়
-            </span>
+      {/* Mobile / Android Slide-Over Module Drawer */}
+      {mobileDrawerOpen && (
+        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setMobileDrawerOpen(false)} />
+          <div className="relative w-80 max-w-[85vw] bg-[#0B1224] border-r border-[#D6AE55]/30 h-full flex flex-col justify-between p-4 z-10 overflow-y-auto">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img src={OFFICIAL_LOGO} alt="Rashid Tiles" className="w-9 h-9 object-contain rounded-lg bg-[#080E1C] p-0.5 border border-[#D6AE55]/60" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">{currentUser.name}</div>
+                    <div className="text-[11px] text-[#D6AE55] truncate">{currentUser.role}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white"
+                  aria-label="Close drawer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <nav className="space-y-4 text-xs">
+                {navGroups.map((group) => (
+                  <div key={group.title}>
+                    <div className="text-[10px] font-bold tracking-wider text-[#D6AE55]/80 px-2 mb-1">{group.title}</div>
+                    <div className="space-y-1">
+                      {group.items.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => selectErpTab(item.id)}
+                          className={`w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl text-left ${
+                            adminTab === item.id ? "bg-[#D6AE55] text-[#080E1C] font-bold" : "text-slate-200 hover:bg-white/5"
+                          }`}
+                        >
+                          <item.icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </nav>
+            </div>
+
+            <div className="pt-4 mt-4 border-t border-white/10 space-y-2">
+              <button type="button" onClick={() => navigate("/")} className="w-full min-h-[44px] bg-[#121B30] text-white text-xs font-semibold rounded-xl">
+                পাবলিক ওয়েবসাইট
+              </button>
+              <button type="button" onClick={handleLogout} className="w-full min-h-[44px] bg-red-950/70 text-red-200 text-xs font-bold rounded-xl border border-red-800/40">
+                লগআউট
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+        </div>
+      )}
+
+      {/* Main Responsive Workspace */}
+      <main className="no-print flex-1 p-3 sm:p-5 lg:p-8 overflow-y-auto space-y-5 pb-32 lg:pb-16 relative z-10">
+        {/* Sticky Mobile/Desktop App Header */}
+        <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-[#0B1224]/92 backdrop-blur-xl border border-[#D6AE55]/25 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#121B30] border border-white/10 text-white"
+              aria-label="Open Navigation Menu"
+            >
+              <Menu className="w-5 h-5 text-[#D6AE55]" />
+            </button>
+            {adminTab !== "overview" && (
+              <button
+                type="button"
+                onClick={() => setAdminTab("overview")}
+                className="min-h-[40px] px-2.5 rounded-xl bg-[#121B30] border border-white/10 text-xs text-[#D6AE55] font-semibold inline-flex items-center gap-1"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">ওভারভিউ</span>
+              </button>
+            )}
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold text-white truncate">{currentTabTitle}</div>
+              <div className="text-[10px] sm:text-[11px] text-[#A7B2C7] truncate">
+                {currentUser.name} ({currentUser.role})
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={activateVoiceAgent}
-              className="px-3.5 py-2 bg-gradient-to-r from-sky-700 to-emerald-700 hover:from-sky-600 hover:to-emerald-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-2 transition-colors shadow"
+              className="min-h-[42px] px-3 py-2 bg-gradient-to-r from-sky-700 to-emerald-700 hover:from-sky-600 hover:to-emerald-600 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow"
             >
               <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4" />
-              <span>{voiceDockOpen ? "লাইভ ভয়েস চলছে" : "রশিদ আপার সাথে লাইভ কথা বলুন"}</span>
+              <span className="hidden sm:inline">{voiceDockOpen ? "লাইভ ভয়েস চলছে" : "রশিদ আপা (ভয়েস)"}</span>
             </button>
             <button
               type="button"
               onClick={() => openPdfExport(adminTab)}
-              className="px-3.5 py-2 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5 transition-colors shadow"
+              className="min-h-[42px] px-3 py-2 bg-[#D6AE55] hover:bg-[#E2C070] text-[#080E1C] text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>PDF এক্সপোর্ট করুন</span>
+              <Printer className="w-4 h-4" />
+              <span className="hidden sm:inline">PDF</span>
             </button>
           </div>
         </div>
 
         {adminTab === "overview" && (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-2xl font-bold text-white">অপারেশনস ওভারভিউ</h2>
-                <p className="text-xs text-slate-300">স্বাগতম, {currentUser.name} · সকল প্রজেক্ট ও আর্থিক সারসংক্ষেপ</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="surface-multilayer border border-white/10 p-5 rounded-xl">
-                <div className="text-xs text-slate-300">চলমান ও সম্পন্ন প্রজেক্ট</div>
-                <div className="text-2xl font-bold text-[#D9B66F] font-mono-tabular mt-1">{adminDb.projects.length}টি</div>
-              </div>
-              <div className="surface-multilayer border border-white/10 p-5 rounded-xl">
-                <div className="text-xs text-slate-300">মোট কর্মী সংখ্যা</div>
-                <div className="text-2xl font-bold text-white font-mono-tabular mt-1">{adminDb.employees.length} জন</div>
-              </div>
-              <div className="surface-multilayer border border-white/10 p-5 rounded-xl">
-                <div className="text-xs text-slate-300">নতুন ও অনুমোদিত কোটেশন</div>
-                <div className="text-2xl font-bold text-[#D9B66F] font-mono-tabular mt-1">{adminDb.quotations.length}টি</div>
-              </div>
-              <div className="surface-multilayer border border-white/10 p-5 rounded-xl">
-                <div className="text-xs text-slate-300">দৈনিক ওয়ার্ক রিপোর্ট</div>
-                <div className="text-2xl font-bold text-emerald-400 font-mono-tabular mt-1">{adminDb.dailyReports.length}টি</div>
-              </div>
-            </div>
-
-            <div className="surface-multilayer border border-white/10 rounded-xl p-6 overflow-x-auto">
-              <h3 className="text-base font-bold text-white mb-4">সক্রিয় প্রজেক্টসমূহ</h3>
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-white/10 text-[#D9B66F]">
-                    <th className="py-2.5 pr-4">প্রজেক্ট</th>
-                    <th className="py-2.5 pr-4">ক্লায়েন্ট</th>
-                    <th className="py-2.5 pr-4">ফ্লোর</th>
-                    <th className="py-2.5 pr-4 text-right">চুক্তিমূল্য</th>
-                    <th className="py-2.5 pl-4">অবস্থা</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {adminDb.projects.map((p: any) => (
-                    <tr key={p.id}>
-                      <td className="py-3 pr-4 font-medium text-white">{p.id} · {p.name}</td>
-                      <td className="py-3 pr-4 text-slate-300">{p.clientName}</td>
-                      <td className="py-3 pr-4 font-mono-tabular text-slate-300">{p.floorsCount}</td>
-                      <td className="py-3 pr-4 font-mono-tabular text-right text-[#D9B66F]">৳ {Number(p.contractAmount).toLocaleString()}</td>
-                      <td className="py-3 pl-4 text-slate-200">{p.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DashboardOverviewPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+          />
         )}
 
-        {adminTab === "employees" && (
+        {adminTab === "projects" && (
+          <ProjectsAndFloorsPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+            uiDirective={activeUiDirective}
+            onScreenContextChange={updateScreenContext}
+          />
+        )}
+
+        {adminTab === "tasks" && (
+          <TasksWorkflowPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+            uiDirective={activeUiDirective}
+          />
+        )}
+
+        {(adminTab === "employees" || adminTab === "attendance") && (
           <div className="space-y-6">
-            <h2 className="text-2xl font-bold text-white">কর্মী ও স্ক্যানেবল ডিজিটাল আইডি কার্ড</h2>
-            <div className="surface-multilayer border border-white/10 rounded-xl p-6 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-white/10 text-[#D9B66F]">
-                    <th className="py-2.5 pr-4">আইডি</th>
-                    <th className="py-2.5 pr-4">নাম ও মোবাইল</th>
-                    <th className="py-2.5 pr-4">পদবি</th>
-                    <th className="py-2.5 pr-4 text-right">বেতন</th>
-                    <th className="py-2.5 pl-4">আইডি কার্ড</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {adminDb.employees.map((emp: any) => (
-                    <tr key={emp.id}>
-                      <td className="py-3 pr-4 font-mono-tabular text-white">{emp.id}</td>
-                      <td className="py-3 pr-4">
-                        <div className="font-semibold text-white">{emp.name}</div>
-                        <div className="text-slate-400 font-mono-tabular">{emp.phone}</div>
-                      </td>
-                      <td className="py-3 pr-4 text-slate-300">{emp.designation}</td>
-                      <td className="py-3 pr-4 font-mono-tabular text-right text-[#D9B66F]">৳ {emp.salaryAmount} ({emp.salaryType})</td>
-                      <td className="py-3 pl-4">
-                        <button
-                          onClick={() => setSelectedEmpForId(emp)}
-                          className="px-3 py-1.5 bg-[#C49336] text-[#090E1A] rounded font-bold inline-flex items-center gap-1"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                          <span>আইডি কার্ড</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <HrEmployeesPanel
+              key={adminTab}
+              initialSubTab={adminTab === "attendance" ? "attendance" : "directory"}
+              adminDb={adminDb}
+              authToken={authToken}
+              currentUser={currentUser}
+              refreshData={() => fetchAdminData(authToken)}
+              onNavigateTab={selectErpTab}
+              onOpenPdf={openPdfExport}
+              onActivateVoice={activateVoiceAgent}
+              onSelectEmpForId={(emp) => setSelectedEmpForId(emp)}
+              uiDirective={activeUiDirective}
+            />
 
             {selectedEmpForId && (
               <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-                <div className="surface-multilayer border border-[#D9B66F]/50 rounded-xl max-w-sm w-full p-6 space-y-4 relative">
-                  <button onClick={() => setSelectedEmpForId(null)} className="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <div className="erp-glass-card border border-[#D6AE55]/50 rounded-2xl max-w-sm w-full p-6 space-y-4 relative">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEmpForId(null)}
+                    className="absolute top-4 right-4 text-slate-400 hover:text-white"
+                  >
                     <X className="w-5 h-5" />
                   </button>
                   <div className="text-center border-b border-white/10 pb-4">
-                    <img src={OFFICIAL_LOGO} alt="Logo" className="w-12 h-12 object-contain mx-auto mb-2 rounded border border-[#C49336]/60" />
+                    <img src={OFFICIAL_LOGO} alt="Logo" className="w-12 h-12 object-contain mx-auto mb-2 rounded border border-[#D6AE55]/60" />
                     <h3 className="text-sm font-bold text-white">রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস</h3>
-                    <p className="text-[11px] text-[#D9B66F]">অম্বিকাপুর, ফরিদপুর · কর্মী পরিচয়পত্র</p>
+                    <p className="text-[11px] text-[#D6AE55]">অম্বিকাপুর, ফরিদপুর · কর্মী পরিচয়পত্র</p>
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between"><span className="text-slate-400">আইডি:</span><span className="font-mono-tabular font-bold">{selectedEmpForId.id}</span></div>
@@ -4392,11 +4832,11 @@ function PrivateAdminPortal({
                     <div className="flex justify-between"><span className="text-slate-400">পদবি:</span><span>{selectedEmpForId.designation}</span></div>
                     <div className="flex justify-between"><span className="text-slate-400">ফোন:</span><span className="font-mono-tabular">{selectedEmpForId.phone}</span></div>
                   </div>
-                  <div className="bg-[#091120] p-4 rounded-lg flex flex-col items-center border border-white/10">
+                  <div className="bg-[#080E1C] p-4 rounded-xl flex flex-col items-center border border-white/10">
                     <QrCodeImage value={`EMP:${selectedEmpForId.id}|${selectedEmpForId.name}|${selectedEmpForId.phone}`} size={116} />
                     <div className="text-[10px] text-slate-400 mt-2">Verified ID: {selectedEmpForId.id}</div>
                   </div>
-                  <button onClick={() => window.print()} className="w-full py-2 bg-[#C49336] text-[#090E1A] text-xs font-bold rounded-lg">
+                  <button type="button" onClick={() => window.print()} className="w-full min-h-[44px] py-2 bg-[#D6AE55] text-[#080E1C] text-xs font-bold rounded-xl">
                     প্রিন্ট / PDF সেভ করুন
                   </button>
                 </div>
@@ -4405,199 +4845,98 @@ function PrivateAdminPortal({
           </div>
         )}
 
-        {adminTab === "attendance" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-3">
-              <h3 className="text-base font-bold text-white">দৈনিক হাজিরা লগ</h3>
-              {adminDb.attendance.map((a: any) => (
-                <div key={a.id} className="flex justify-between text-xs bg-[#091120] p-3 rounded-lg border border-white/5">
-                  <div>
-                    <div className="font-semibold text-white">{a.employeeName}</div>
-                    <div className="text-slate-400">{a.projectId} · {a.date}</div>
-                  </div>
-                  <span className="text-emerald-400 font-semibold">{a.status}</span>
-                </div>
-              ))}
-            </div>
-            <div className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-3">
-              <h3 className="text-base font-bold text-white">পে-রোল স্টেটাস</h3>
-              {adminDb.payroll.length === 0 ? (
-                <p className="text-xs text-slate-400">এই রোলের জন্য বেতন তথ্য সীমাবদ্ধ।</p>
-              ) : (
-                adminDb.payroll.map((p: any) => (
-                  <div key={p.id} className="flex justify-between text-xs bg-[#091120] p-3 rounded-lg border border-white/5">
-                    <div>
-                      <div className="font-semibold text-white">{p.employeeName}</div>
-                      <div className="text-slate-400">{p.month} · {p.status}</div>
-                    </div>
-                    <span className="font-mono-tabular text-[#D9B66F] font-bold">৳ {Number(p.netSalary).toLocaleString()}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+        {(adminTab === "inventory" || adminTab === "procurement") && (
+          <InventoryAndProcurementPanel
+            key={adminTab}
+            initialSubTab={adminTab === "procurement" ? "procurement" : "inventory"}
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+            uiDirective={activeUiDirective}
+          />
         )}
 
-        {adminTab === "projects" && (
-          <div className="space-y-6">
-            <h2 className="text-2xl font-bold text-white">প্রজেক্ট ও ফ্লোর-ভিত্তিক ট্র্যাকিং</h2>
-            {adminDb.projects.map((p: any) => (
-              <div key={p.id} className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-4">
-                <div className="flex flex-wrap justify-between gap-4 border-b border-white/10 pb-3">
-                  <div>
-                    <div className="text-xs text-[#D9B66F]">{p.id} · {p.status}</div>
-                    <h3 className="text-lg font-bold text-white">{p.name}</h3>
-                    <p className="text-xs text-slate-400">{p.address} · Client: {p.clientName}</p>
-                  </div>
-                  <div className="text-right font-mono-tabular">
-                    <div className="text-sm font-bold text-[#D9B66F]">৳ {Number(p.contractAmount).toLocaleString()}</div>
-                    <div className="text-xs text-slate-400">{p.contractedArea} sq ft</div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {(p.floors || []).map((f: any) => (
-                    <div key={f.floorNum} className="bg-[#091120] p-3.5 rounded-lg border border-white/5 text-xs space-y-1">
-                      <div className="flex justify-between font-bold text-white">
-                        <span>Floor {f.floorNum}</span>
-                        <span className="font-mono-tabular text-[#D9B66F]">{f.completedArea}/{f.area} sq ft</span>
-                      </div>
-                      <div className="text-slate-400">Tiles: {f.tilesStatus} · Marble: {f.marbleStatus} · Granite: {f.graniteStatus}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+        {(adminTab === "accounts" || adminTab === "quotations") && (
+          <FinanceAccountsPanel
+            key={adminTab}
+            initialSubTab={adminTab === "quotations" ? "quotations" : "accounts"}
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+          />
         )}
 
-        {adminTab === "reports" && (
-          <div className="space-y-4">
-            <h2 className="text-2xl font-bold text-white">দৈনিক সাইট ওয়ার্ক রিপোর্ট</h2>
-            {adminDb.dailyReports.map((r: any) => (
-              <div key={r.id} className="surface-multilayer border border-white/10 rounded-xl p-5 space-y-2 text-xs">
-                <div className="flex justify-between font-bold text-white">
-                  <span>{r.projectId} · Floor {r.floorNum} ({r.date})</span>
-                  <span className="text-[#D9B66F]">{r.completedSqFt} sq ft · {r.status}</span>
-                </div>
-                <p className="text-slate-300">{r.progressNotes}</p>
-                <p className="text-slate-400">Materials: {r.materialsUsed} · Supervisor: {r.supervisor}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {adminTab === "quotations" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-3">
-              <h3 className="text-base font-bold text-white">রেট কার্ড</h3>
-              {adminDb.rates.map((r: any, idx: number) => (
-                <div key={idx} className="flex justify-between text-xs bg-[#091120] p-3 rounded border border-white/5">
-                  <span>{r.category}</span>
-                  <span className="font-mono-tabular font-bold text-[#D9B66F]">৳ {r.rate} / {r.unit}</span>
-                </div>
-              ))}
-            </div>
-            <div className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-3">
-              <h3 className="text-base font-bold text-white">জমাকৃত কোটেশনসমূহ</h3>
-              {adminDb.quotations.map((q: any) => (
-                <div key={q.id} className="bg-[#091120] p-3.5 rounded border border-white/5 text-xs space-y-1">
-                  <div className="flex justify-between font-bold text-white">
-                    <span>{q.id} · {q.customerName} ({q.buildingName})</span>
-                    <span className="font-mono-tabular text-[#D9B66F]">৳ {Number(q.totalAmount).toLocaleString()}</span>
-                  </div>
-                  {q.requirements && (
-                    <div className="text-[11px] text-slate-300 bg-[#0E182B] px-2.5 py-1.5 rounded border border-white/5">
-                      {q.requirements}
-                    </div>
-                  )}
-                  <div className="flex justify-between text-slate-400">
-                    <span>{q.category} · {q.area} sq ft · {q.status}</span>
-                    <button
-                      onClick={() => handleCopyUrl(`${origin}/q/${q.id}`, q.id)}
-                      className="text-[#D9B66F] hover:underline"
-                    >
-                      {copiedSlug === q.id ? "Copied!" : "Copy Short Link"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {adminTab === "accounts" && (
-          <div className="surface-multilayer border border-white/10 rounded-xl p-6 overflow-x-auto">
-            <h2 className="text-xl font-bold text-white mb-4">আর্থিক লেনদেন ও প্রজেক্ট লেজার</h2>
-            {adminDb.transactions.length === 0 ? (
-              <p className="text-xs text-slate-400">এই রোলের জন্য আর্থিক তথ্য সীমাবদ্ধ।</p>
-            ) : (
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-white/10 text-[#D9B66F]">
-                    <th className="py-2 pr-4">তারিখ</th>
-                    <th className="py-2 pr-4">প্রজেক্ট</th>
-                    <th className="py-2 pr-4">বিবরণ</th>
-                    <th className="py-2 pr-4 text-right">পরিমাণ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {adminDb.transactions.map((t: any) => (
-                    <tr key={t.id}>
-                      <td className="py-3 pr-4 font-mono-tabular text-slate-400">{t.date}</td>
-                      <td className="py-3 pr-4 text-white">{t.projectId}</td>
-                      <td className="py-3 pr-4 text-slate-300">{t.category} — {t.description}</td>
-                      <td className={`py-3 pr-4 text-right font-mono-tabular font-bold ${t.type === "Income" ? "text-emerald-400" : "text-red-400"}`}>
-                        {t.type === "Income" ? "+" : "-"} ৳ {Number(t.amount).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+        {adminTab === "quality" && (
+          <QualityInspectionPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+          />
         )}
 
         {adminTab === "documents" && (
-          <div className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-3">
-            <h2 className="text-xl font-bold text-white mb-2">প্রজেক্ট ডকুমেন্ট ভল্ট</h2>
-            {adminDb.documents.map((d: any) => (
-              <div key={d.id} className="flex justify-between items-center bg-[#091120] p-4 rounded-lg border border-white/5 text-xs">
-                <div>
-                  <div className="font-bold text-white">{d.title}</div>
-                  <div className="text-slate-400">{d.type} · {d.projectId} · {d.size}</div>
-                </div>
-                <span className="text-[#D9B66F] font-semibold">{d.uploadDate}</span>
-              </div>
-            ))}
-          </div>
+          <DocumentsCenterPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+            uiDirective={activeUiDirective}
+          />
+        )}
+
+        {adminTab === "clients" && (
+          <ClientsCrmPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+          />
+        )}
+
+        {adminTab === "reports" && (
+          <DailyReportsPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+            uiDirective={activeUiDirective}
+          />
         )}
 
         {adminTab === "ai" && (
-          <div className="surface-multilayer border border-white/10 rounded-xl flex flex-col h-[520px]">
-            <div className="p-4 border-b border-white/10 font-bold text-sm text-white">রশিদ এআই বিজনেস অ্যাসিস্ট্যান্ট</div>
-            <div className="flex-1 p-4 overflow-y-auto space-y-3">
-              {aiChatHistory.map((m, idx) => (
-                <div key={idx} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-xl p-3.5 rounded-xl text-xs leading-relaxed whitespace-pre-wrap ${m.role === "user" ? "bg-[#C49336] text-[#090E1A] font-semibold" : "bg-[#091120] text-slate-200 border border-white/10"}`}>
-                    {m.text}
-                  </div>
-                </div>
-              ))}
-              {aiLoading && <div className="text-xs text-[#D9B66F]">বিশ্লেষণ করছে...</div>}
-            </div>
-            <form onSubmit={askAiAssistant} className="p-4 border-t border-white/10 flex gap-2">
-              <input
-                type="text"
-                value={aiPrompt}
-                onChange={e => setAiPrompt(e.target.value)}
-                placeholder="প্রশ্ন লিখুন (যেমন: কোন প্রজেক্টে কত টাকা খরচ হয়েছে?)"
-                className="flex-1 px-3 py-2.5 bg-[#091120] border border-white/15 rounded-lg text-xs text-white"
-              />
-              <button type="submit" disabled={aiLoading} className="px-4 py-2 bg-[#C49336] text-[#090E1A] text-xs font-bold rounded-lg">
-                জিজ্ঞাসা করুন
-              </button>
-            </form>
-          </div>
+          <AiControlCenterPanel
+            adminDb={adminDb}
+            authToken={authToken}
+            currentUser={currentUser}
+            refreshData={() => fetchAdminData(authToken)}
+            onNavigateTab={selectErpTab}
+            onOpenPdf={openPdfExport}
+            onActivateVoice={activateVoiceAgent}
+            currentScreenTab={adminTab}
+            screenContext={screenContext}
+            onApplyLiveAction={applyLiveUiAction}
+          />
         )}
 
         {adminTab === "urls" && (
@@ -4874,7 +5213,61 @@ gcloud run deploy rashid-tiles-platform \\
               </form>
             </div>
 
-            <div className="surface-multilayer border border-white/10 rounded-xl p-6 space-y-3">
+            {currentUser.role === "Owner" && Array.isArray(adminDb.users) && adminDb.users.length > 0 && (
+              <div className="erp-glass-card rounded-2xl p-6 space-y-4">
+                <div>
+                  <h3 className="text-base font-bold text-[#D6AE55]">ইউজার অনুমতি (RBAC) ও স্টাফ পাসওয়ার্ড রিসেট</h3>
+                  <p className="text-xs text-[#A7B2C7]">শুধুমাত্র মালিক স্টাফদের রোল, সক্রিয় অবস্থা এবং পাসওয়ার্ড নিয়ন্ত্রণ করতে পারবেন।</p>
+                </div>
+                {userAdminMsg && <div className="text-xs text-emerald-300 font-semibold">{userAdminMsg}</div>}
+                <div className="space-y-3 text-xs">
+                  {adminDb.users.map((u: any) => (
+                    <div key={u.id} className="bg-[#080E1C] p-3.5 rounded-xl border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div>
+                        <div className="font-bold text-white">{u.name} · <span className="font-mono-tabular text-[#D6AE55]">{u.phone}</span></div>
+                        <div className="text-[#A7B2C7]">{u.id} · Status: {u.active !== false ? "Active" : "Suspended"}</div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={u.role}
+                          onChange={(e) => handleUpdateUserRoleOrActive(u.id, { role: e.target.value })}
+                          className="min-h-[38px] px-2.5 bg-[#121B30] border border-white/15 rounded-lg text-white"
+                        >
+                          {["Owner", "Manager", "Accountant", "Project Supervisor", "Permanent Employee"].map((r) => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateUserRoleOrActive(u.id, { active: u.active === false })}
+                          className={`min-h-[38px] px-3 rounded-lg font-semibold ${
+                            u.active !== false ? "bg-amber-950 text-amber-200 border border-amber-500/40" : "bg-emerald-800 text-white"
+                          }`}
+                        >
+                          {u.active !== false ? "স্থগিত" : "সক্রিয়"}
+                        </button>
+                        <input
+                          type="password"
+                          value={staffResetPw[u.id] || ""}
+                          onChange={(e) => setStaffResetPw((p) => ({ ...p, [u.id]: e.target.value }))}
+                          placeholder="নতুন পাসওয়ার্ড (৮+)"
+                          className="min-h-[38px] w-36 px-2.5 bg-[#121B30] border border-white/15 rounded-lg text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleResetStaffPassword(u.id)}
+                          className="min-h-[38px] px-3 bg-[#D6AE55] text-[#080E1C] font-bold rounded-lg"
+                        >
+                          রিসেট
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="erp-glass-card rounded-2xl p-6 space-y-3">
               <h3 className="text-base font-bold text-white">অডিট লগ (Audit Trail)</h3>
               {adminDb.auditLogs.length === 0 ? (
                 <p className="text-xs text-slate-400">শুধুমাত্র Owner সম্পূর্ণ অডিট লগ দেখতে পারবেন।</p>
@@ -4882,7 +5275,7 @@ gcloud run deploy rashid-tiles-platform \\
                 adminDb.auditLogs.map((log: any) => (
                   <div key={log.id} className="flex justify-between text-xs border-b border-white/5 pb-2">
                     <div>
-                      <span className="font-bold text-[#D9B66F]">{log.user} ({log.role}):</span>{" "}
+                      <span className="font-bold text-[#D6AE55]">{log.user} ({log.role}):</span>{" "}
                       <span className="text-slate-200">{log.action} — {log.details}</span>
                     </div>
                     <span className="font-mono-tabular text-slate-400">{log.timestamp}</span>
@@ -5251,25 +5644,62 @@ gcloud run deploy rashid-tiles-platform \\
         )}
       </main>
 
-      {/* GEMINI LIVE / CHATGPT-STYLE ANIMATED VOICE ORB LAUNCHER & HUD */}
-      {!voiceDockOpen && (
+      {/* ANDROID THUMB-FRIENDLY FIXED BOTTOM NAVIGATION */}
+      <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 pb-safe bg-[#080E1C]/95 backdrop-blur-xl border-t border-[#D6AE55]/30 px-2 pt-1.5 flex items-center justify-around">
+        {[
+          { id: "overview", label: "ওভারভিউ", icon: Layers },
+          { id: "projects", label: "প্রজেক্ট", icon: Building2 },
+          { id: "ai", label: "AI সেন্টার", icon: Bot },
+          { id: "inventory", label: "ইনভেন্টরি", icon: Package },
+        ].map((item) => {
+          const active = adminTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => selectErpTab(item.id)}
+              className={`min-h-[46px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold ${
+                active ? "text-[#D6AE55]" : "text-[#A7B2C7]"
+              }`}
+            >
+              <item.icon className="w-4 h-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
         <button
           type="button"
-          onClick={activateVoiceAgent}
-          aria-label="Open Rashid Apa Live Voice Mode"
-          className="no-print fixed bottom-6 right-6 z-40 pl-3 pr-5 py-2.5 rounded-full bg-gradient-to-r from-[#0C2444] via-[#0E3F5C] to-[#1B2B4B] hover:from-[#12325C] hover:to-[#243B64] text-white font-bold text-xs flex items-center gap-3 shadow-[0_14px_40px_rgba(56,189,248,0.35)] border border-[#D9B66F]/70 transition-all hover:scale-105"
+          onClick={() => setMobileDrawerOpen(true)}
+          className="min-h-[46px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold text-[#A7B2C7]"
         >
-          <div className="relative w-10 h-10 rounded-full bg-gradient-to-tr from-[#38BDF8] via-[#10B981] to-[#D9B66F] p-[2px] flex items-center justify-center shadow-[0_0_20px_rgba(56,189,248,0.6)]">
-            <span className="absolute -inset-1 rounded-full bg-sky-400/35 animate-ping" style={{ animationDuration: "2.4s" }}></span>
-            <div className="w-full h-full rounded-full bg-[#070E1C] flex items-center justify-center text-[#D9B66F] relative z-10">
-              <LiveWaveIcon active className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="text-left leading-tight">
-            <div className="text-[11px] font-bold text-white">রশিদ আপা · লাইভ ভয়েস</div>
-            <div className="text-[10px] text-[#D9B66F] font-medium">ট্যাপ করে সরাসরি কথা বলুন</div>
-          </div>
+          <Menu className="w-4 h-4" />
+          <span>সকল মডিউল</span>
         </button>
+      </nav>
+
+      {/* ANDROID COMPACT AI LIVE WORKSPACE + VOICE LAUNCHER */}
+      {!voiceDockOpen && (
+        <CompactAiWorkspace
+          open={workspaceOpen}
+          onToggleOpen={() => setWorkspaceOpen((o) => !o)}
+          screenContext={screenContext}
+          steps={workspaceSteps}
+          history={workspaceHistory}
+          busy={workspaceBusy}
+          errorText={workspaceError}
+          pendingConfirm={pendingConfirmAction}
+          onSendCommand={sendCompactWorkspaceCommand}
+          onConfirmAction={handleConfirmPendingAction}
+          onCancelConfirm={() => setPendingConfirmAction(null)}
+          onActivateLiveVoice={activateVoiceAgent}
+          voiceLiveActive={voiceDockOpen}
+          onNavigateTab={selectErpTab}
+          onResetWorkspace={() => {
+            setWorkspaceError("");
+            setWorkspaceSteps([]);
+            setPendingConfirmAction(null);
+          }}
+        />
       )}
 
       <LiveVoiceOrbHUD
@@ -5282,12 +5712,16 @@ gcloud run deploy rashid-tiles-platform \\
         }}
         authToken={authToken}
         activeTab={adminTab}
+        screenContext={screenContext}
         pendingVoiceImageUrl={pendingVoiceImageUrl}
         onClearPendingImage={() => setPendingVoiceImageUrl("")}
         onVoiceImageSelect={handleVoiceImageSelect}
         voiceImageUploading={voiceImageUploading}
         onUiAction={applyLiveUiAction}
         onFallbackTextCommand={sendVoiceCommand}
+        pendingConfirm={pendingConfirmAction}
+        onConfirmAction={handleConfirmPendingAction}
+        onCancelConfirm={() => setPendingConfirmAction(null)}
         messages={voiceMessages}
         setMessages={setVoiceMessages}
         fallbackThinking={voiceThinking}

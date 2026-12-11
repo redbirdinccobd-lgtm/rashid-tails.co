@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Volume2, VolumeX, X, Send, ImagePlus, PhoneOff } from "lucide-react";
+import { Volume2, VolumeX, X, Send, ImagePlus, PhoneOff, AlertTriangle } from "lucide-react";
+import type {
+  ExecutionStepItem,
+  PendingConfirmation,
+  ScreenContext,
+  UiDirective,
+} from "./workspaceTypes";
 
 export interface VoiceMessageItem {
   role: "assistant" | "user";
@@ -12,6 +18,9 @@ export interface LiveUiAction {
   activeTabTarget?: string | null;
   pdfExportRequest?: { section: string; title?: string; summaryNote?: string } | null;
   actionsExecuted?: string[];
+  uiDirective?: Omit<UiDirective, "nonce"> | null;
+  executionSteps?: ExecutionStepItem[];
+  requiresConfirmation?: PendingConfirmation | null;
 }
 
 interface LiveVoiceOrbHUDProps {
@@ -19,12 +28,16 @@ interface LiveVoiceOrbHUDProps {
   onClose: () => void;
   authToken: string;
   activeTab: string;
+  screenContext?: ScreenContext;
   pendingVoiceImageUrl: string;
   onClearPendingImage: () => void;
   onVoiceImageSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
   voiceImageUploading: boolean;
   onUiAction: (action: LiveUiAction) => Promise<void> | void;
   onFallbackTextCommand: (text: string) => Promise<void>;
+  pendingConfirm?: PendingConfirmation | null;
+  onConfirmAction?: () => Promise<void> | void;
+  onCancelConfirm?: () => void;
   messages: VoiceMessageItem[];
   setMessages: React.Dispatch<React.SetStateAction<VoiceMessageItem[]>>;
   fallbackThinking: boolean;
@@ -140,12 +153,16 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
   onClose,
   authToken,
   activeTab,
+  screenContext,
   pendingVoiceImageUrl,
   onClearPendingImage,
   onVoiceImageSelect,
   voiceImageUploading,
   onUiAction,
   onFallbackTextCommand,
+  pendingConfirm,
+  onConfirmAction,
+  onCancelConfirm,
   messages,
   setMessages,
   fallbackThinking,
@@ -251,20 +268,22 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
     [setMessages]
   );
 
-  // Push mid-session context updates when tab or uploaded photo changes
+  // Push mid-session context updates when tab, project, floor, or uploaded photo changes
   useEffect(() => {
     if (!open) return;
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(
         JSON.stringify({
           contextUpdate: {
-            activeTab,
+            activeTab: screenContext?.activeTab || activeTab,
+            selectedProjectId: screenContext?.selectedProjectId || "",
+            selectedFloorNum: screenContext?.selectedFloorNum || "",
             uploadedImageUrl: pendingVoiceImageUrl,
           },
         })
       );
     }
-  }, [open, activeTab, pendingVoiceImageUrl]);
+  }, [open, activeTab, screenContext?.activeTab, screenContext?.selectedProjectId, screenContext?.selectedFloorNum, pendingVoiceImageUrl]);
 
   // Connect WebSocket + Audio Pipelines when HUD opens
   useEffect(() => {
@@ -335,7 +354,9 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
         const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
         const qs = new URLSearchParams({
           token: authToken,
-          activeTab,
+          activeTab: screenContext?.activeTab || activeTab,
+          selectedProjectId: screenContext?.selectedProjectId || "",
+          selectedFloorNum: screenContext?.selectedFloorNum ? String(screenContext.selectedFloorNum) : "",
           uploadedImageUrl: pendingVoiceImageUrl || "",
         });
         const ws = new WebSocket(`${wsProto}//${window.location.host}/api/live-voice?${qs.toString()}`);
@@ -834,6 +855,32 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
             )}
           </div>
         ))}
+
+        {pendingConfirm && (
+          <div className="p-3 rounded-2xl bg-amber-950/75 border border-amber-500/60 space-y-2 text-xs">
+            <div className="font-bold text-amber-200 flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>নিরাপত্তা অনুমোদন প্রয়োজন</span>
+            </div>
+            <p className="text-amber-100 leading-relaxed">{pendingConfirm.summary}</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => void onConfirmAction?.()}
+                className="flex-1 min-h-[38px] px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl"
+              >
+                অনুমোদন ও সম্পন্ন করুন
+              </button>
+              <button
+                type="button"
+                onClick={onCancelConfirm}
+                className="min-h-[38px] px-3 bg-[#080E1C] border border-white/15 text-slate-300 rounded-xl"
+              >
+                বাতিল
+              </button>
+            </div>
+          </div>
+        )}
 
         {statusNotice && (
           <div className="text-[11px] text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-xl p-2.5">

@@ -139,6 +139,11 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 }
 app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d" }));
 
+const PRIVATE_DOCS_DIR = path.resolve(__dirname, "private_docs");
+if (!fs.existsSync(PRIVATE_DOCS_DIR)) {
+  fs.mkdirSync(PRIVATE_DOCS_DIR, { recursive: true });
+}
+
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
   httpOptions: {
@@ -367,9 +372,79 @@ const defaultDb = {
     { id: "TRX-004", date: "2026-12-06", projectId: "PRJ-002", type: "Income", category: "Contract Advance", description: "Advance for Trade Center floor finishing", amount: 800000, method: "Bank Transfer", recordedBy: "Rashid Ahmed", status: "Approved" }
   ],
   documents: [
-    { id: "DOC-1", title: "Rashid Grand Tower Subcontract Agreement", type: "Contract", projectId: "PRJ-001", uploadDate: "2024-01-05", size: "2.4 MB", uploadedBy: "Rashid Ahmed" },
-    { id: "DOC-2", title: "Trade Center Work Order & Blueprint", type: "Work Order", projectId: "PRJ-002", uploadDate: "2024-02-20", size: "4.1 MB", uploadedBy: "Aminul Islam" }
+    { id: "DOC-1", title: "Rashid Grand Tower Subcontract Agreement", type: "Contract", folderType: "Project", entityId: "PRJ-001", projectId: "PRJ-001", uploadDate: "2024-01-05", size: "2.4 MB", uploadedBy: "Rashid Ahmed", tags: ["contract", "tower"], version: 1, archived: false, storageFile: "" },
+    { id: "DOC-2", title: "Trade Center Work Order & Blueprint", type: "Work Order", folderType: "Project", entityId: "PRJ-002", projectId: "PRJ-002", uploadDate: "2024-02-20", size: "4.1 MB", uploadedBy: "Aminul Islam", tags: ["blueprint", "work-order"], version: 1, archived: false, storageFile: "" },
+    { id: "DOC-3", title: "Kamal Hossain NID & Trade Certificate", type: "HR Record", folderType: "Employee", entityId: "EMP-101", projectId: "PRJ-001", uploadDate: "2024-01-15", size: "1.1 MB", uploadedBy: "Rashid Ahmed", tags: ["hr", "id"], version: 1, archived: false, storageFile: "" }
   ],
+  materials: [
+    { id: "MAT-001", name: "RAK 800×800 Double-Charge Porcelain Ivory", category: "Tiles", specification: "Mirror-Polish 800x800mm Grade A", unit: "Sq. Ft.", stockQty: 4200, minStockThreshold: 1200, unitCost: 135, supplierId: "SUP-001", warehouseLocation: "Ambikapur Main Store" },
+    { id: "MAT-002", name: "Statuario Italian White Marble Slab", category: "Marble", specification: "18mm Imported Vein-Matched Slab", unit: "Sq. Ft.", stockQty: 850, minStockThreshold: 400, unitCost: 390, supplierId: "SUP-002", warehouseLocation: "Faridpur Marble Yard" },
+    { id: "MAT-003", name: "Indian Black Galaxy Granite", category: "Granite", specification: "18mm Heavy Staircase & Counter Slab", unit: "Sq. Ft.", stockQty: 320, minStockThreshold: 450, unitCost: 360, supplierId: "SUP-002", warehouseLocation: "Faridpur Marble Yard" },
+    { id: "MAT-004", name: "2-Part Waterproof Epoxy Tile Grout", category: "Grout & Adhesive", specification: "Anti-Fungal Stain-Proof 5kg Bucket", unit: "Bucket", stockQty: 28, minStockThreshold: 15, unitCost: 1450, supplierId: "SUP-001", warehouseLocation: "Ambikapur Main Store" }
+  ],
+  inventoryMovements: [
+    { id: "MOV-001", date: "2026-12-08", materialId: "MAT-001", materialName: "RAK 800×800 Double-Charge Porcelain Ivory", type: "Allocation", qty: 600, projectId: "PRJ-001", supplierId: "", note: "Allocated to Floor 3 living area", recordedBy: "Aminul Islam" },
+    { id: "MOV-002", date: "2026-12-09", materialId: "MAT-002", materialName: "Statuario Italian White Marble Slab", type: "Allocation", qty: 250, projectId: "PRJ-002", supplierId: "", note: "Staircase lobby slab cutting", recordedBy: "Faruk Ahmed" }
+  ],
+  suppliers: [
+    { id: "SUP-001", name: "Bengal Ceramic & Adhesive Depot", contactPerson: "Tariqul Islam", phone: "+8801712345678", category: "Tiles & Adhesive", address: "Banglamotor, Dhaka", rating: 4.8, notes: "Reliable RAK & DBL wholesale distributor" },
+    { id: "SUP-002", name: "Padma Stone & Granite Imports", contactPerson: "Haji Abdus Salam", phone: "+8801812345679", category: "Marble & Granite", address: "Chawk Bazar, Faridpur", rating: 4.7, notes: "Direct Indian & Italian slab supplier" }
+  ],
+  purchaseOrders: [
+    { id: "PO-001", date: "2026-12-09", supplierId: "SUP-002", supplierName: "Padma Stone & Granite Imports", projectId: "PRJ-001", materialId: "MAT-003", materialName: "Indian Black Galaxy Granite", qty: 500, unitPrice: 360, totalAmount: 180000, status: "Ordered", expectedDate: "2026-12-14", approvedBy: "Rashid Ahmed", notes: "Urgent staircase slabs for Floors 2-4" }
+  ],
+  inspections: [
+    {
+      id: "INS-001",
+      date: "2026-12-09",
+      projectId: "PRJ-001",
+      floorNum: 1,
+      category: "Tiles",
+      checklistItems: [
+        { label: "Laser Level Flatness Check (±1mm)", passed: true },
+        { label: "Hollowness Tap Test Passed", passed: true },
+        { label: "Uniform 2mm Spacer Joint Alignment", passed: true },
+        { label: "Epoxy Grout Clean Edge & Seal", passed: true }
+      ],
+      scorePercent: 100,
+      defectsFound: "None",
+      correctiveAction: "Approved for handover",
+      status: "Passed",
+      inspector: "Jahangir Alam",
+      approvedBy: "Rashid Ahmed"
+    },
+    {
+      id: "INS-002",
+      date: "2026-12-10",
+      projectId: "PRJ-002",
+      floorNum: 2,
+      category: "Marble",
+      checklistItems: [
+        { label: "Slab Vein Alignment", passed: true },
+        { label: "Edge Bevel & Nosing Uniformity", passed: true },
+        { label: "Diamond Polish Mirror Reflection", passed: false }
+      ],
+      scorePercent: 67,
+      defectsFound: "North stair landing needs final 3000-grit buffing",
+      correctiveAction: "Scheduled final buffing pass tomorrow morning",
+      status: "Action Required",
+      inspector: "Faruk Ahmed",
+      approvedBy: ""
+    }
+  ],
+  tasks: [
+    { id: "TSK-001", title: "Floor 3 Porcelain Grout Sealing", description: "Complete 2-part epoxy grouting across 1,500 sq ft living & corridor zones.", projectId: "PRJ-001", floorNum: 3, assignedToId: "EMP-101", assignedToName: "Kamal Hossain", priority: "High", status: "In Progress", dueDate: "2026-12-12", createdBy: "Rashid Ahmed", createdAt: "2026-12-09" },
+    { id: "TSK-002", title: "Receive Black Galaxy Granite Delivery (PO-001)", description: "Verify 500 sq ft slab thickness (18mm) and check cracks on delivery.", projectId: "PRJ-001", floorNum: 2, assignedToId: "EMP-102", assignedToName: "Belal Sheikh", priority: "Urgent", status: "Todo", dueDate: "2026-12-14", createdBy: "Aminul Islam", createdAt: "2026-12-10" },
+    { id: "TSK-003", title: "Marble Floor 2 Diamond Buffing Re-check", description: "Re-polish north stair landing and mark quality sign-off.", projectId: "PRJ-002", floorNum: 2, assignedToId: "EMP-103", assignedToName: "Faruk Ahmed", priority: "Medium", status: "Review", dueDate: "2026-12-11", createdBy: "Rashid Ahmed", createdAt: "2026-12-10" }
+  ],
+  leaveRequests: [
+    { id: "LVE-001", employeeId: "EMP-104", employeeName: "Jamal Mia", type: "Casual", startDate: "2026-12-15", endDate: "2026-12-16", reason: "Family medical appointment in Faridpur", status: "Pending", approvedBy: "" }
+  ],
+  invoices: [
+    { id: "INV-001", date: "2026-12-01", projectId: "PRJ-001", clientName: "Dr. Nazmul Hasan", title: "Milestone 1 — Ground & Floor 1 Finishing", amount: 1200000, paidAmount: 1000000, dueDate: "2026-12-20", status: "Partial", recordedBy: "Rafiqul Hossain" },
+    { id: "INV-002", date: "2026-12-06", projectId: "PRJ-002", clientName: "Alhaj Mofizur Rahman", title: "Contract Advance & Floor 1-2 Marble", amount: 1100000, paidAmount: 800000, dueDate: "2026-12-18", status: "Partial", recordedBy: "Rashid Ahmed" }
+  ],
+  aiActionLogs: [],
   auditLogs: [
     { id: "AUD-1", timestamp: "2026-12-09 10:30:00", user: "Rashid Ahmed", role: "Owner", action: "Approved Payroll for November 2026", details: "Approved Tk. 50,000 disbursement" },
     { id: "AUD-2", timestamp: "2026-12-08 14:15:00", user: "Aminul Islam", role: "Manager", action: "Added Quotation", details: "Created quotation QT-002 for Begum Residency" }
@@ -594,6 +669,15 @@ function getDb() {
         parsed.siteContent = defaultDb.siteContent;
         modified = true;
       }
+      if (!Array.isArray(parsed.materials)) { parsed.materials = defaultDb.materials; modified = true; }
+      if (!Array.isArray(parsed.inventoryMovements)) { parsed.inventoryMovements = defaultDb.inventoryMovements; modified = true; }
+      if (!Array.isArray(parsed.suppliers)) { parsed.suppliers = defaultDb.suppliers; modified = true; }
+      if (!Array.isArray(parsed.purchaseOrders)) { parsed.purchaseOrders = defaultDb.purchaseOrders; modified = true; }
+      if (!Array.isArray(parsed.inspections)) { parsed.inspections = defaultDb.inspections; modified = true; }
+      if (!Array.isArray(parsed.tasks)) { parsed.tasks = defaultDb.tasks; modified = true; }
+      if (!Array.isArray(parsed.leaveRequests)) { parsed.leaveRequests = defaultDb.leaveRequests; modified = true; }
+      if (!Array.isArray(parsed.invoices)) { parsed.invoices = defaultDb.invoices; modified = true; }
+      if (!Array.isArray(parsed.aiActionLogs)) { parsed.aiActionLogs = []; modified = true; }
       if (Array.isArray(parsed.users)) {
         for (const u of parsed.users) {
           if (!u.passwordHash) {
@@ -616,9 +700,43 @@ function getDb() {
   return defaultDb;
 }
 
-function saveDb(data: any) {
+interface SyncClientMeta {
+  ws: WebSocket;
+  uid: string;
+  name: string;
+  role: string;
+}
+
+const erpSyncClients = new Set<SyncClientMeta>();
+let erpDbVersion = 1;
+
+function broadcastSyncEvent(event: Record<string, any>) {
+  if (erpSyncClients.size === 0) return;
+  const payload = JSON.stringify(event);
+  for (const client of erpSyncClients) {
+    if (client.ws.readyState === WebSocket.OPEN) {
+      try {
+        client.ws.send(payload);
+      } catch {
+        // ignore transient closed socket
+      }
+    }
+  }
+}
+
+function saveDb(data: any, meta?: { actor?: string; summary?: string; skipBroadcast?: boolean }) {
   try {
     fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), "utf-8");
+    erpDbVersion += 1;
+    if (!meta?.skipBroadcast) {
+      broadcastSyncEvent({
+        type: "db:updated",
+        version: erpDbVersion,
+        timestamp: new Date().toISOString(),
+        actor: meta?.actor || "ERP System",
+        summary: meta?.summary || "ডাটাবেস হালনাগাদ হয়েছে",
+      });
+    }
   } catch (e) {
     console.error("Error saving database:", e);
   }
@@ -1175,19 +1293,31 @@ app.get("/api/admin/db", requireAuth, (req, res) => {
   const role = (req as any).authUser.role;
   const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(role);
   const canSeeOwnerLogs = role === "Owner";
+  const canSeeClientPii = ["Owner", "Manager", "Accountant"].includes(role);
 
   res.json({
     users: canSeeOwnerLogs ? sanitizeUsersForClient(db.users || []) : [],
-    employees: db.employees || [],
+    employees: (db.employees || []).map((e: any) =>
+      canSeeFinance ? e : { ...e, salaryAmount: undefined }
+    ),
     projects: db.projects || [],
     attendance: db.attendance || [],
     payroll: canSeeFinance ? (db.payroll || []) : [],
     dailyReports: db.dailyReports || [],
     rates: db.rates || [],
-    customers: db.customers || [],
-    quotations: db.quotations || [],
+    customers: canSeeClientPii ? (db.customers || []) : [],
+    quotations: canSeeClientPii ? (db.quotations || []) : (db.quotations || []).map((q: any) => ({ ...q, phone: "***" })),
     transactions: canSeeFinance ? (db.transactions || []) : [],
-    documents: db.documents || [],
+    invoices: canSeeFinance ? (db.invoices || []) : [],
+    documents: (db.documents || []).filter((d: any) => canSeeFinance || d.folderType !== "Finance"),
+    materials: db.materials || [],
+    inventoryMovements: db.inventoryMovements || [],
+    suppliers: db.suppliers || [],
+    purchaseOrders: canSeeFinance || role === "Project Supervisor" ? (db.purchaseOrders || []) : [],
+    inspections: db.inspections || [],
+    tasks: db.tasks || [],
+    leaveRequests: db.leaveRequests || [],
+    aiActionLogs: (db.aiActionLogs || []).slice(0, 60),
     auditLogs: canSeeOwnerLogs ? (db.auditLogs || []) : [],
     notifications: db.notifications || [],
     shortLinks: db.shortLinks || [],
@@ -1445,6 +1575,873 @@ app.post("/api/admin/change-password", requireAuth, (req, res) => {
   res.json({ success: true });
 });
 
+// ==========================================
+// COMPREHENSIVE ERP MODULE CRUD ENDPOINTS (RBAC + VALIDATED)
+// ==========================================
+const roundMoney = (val: unknown) => Math.max(0, Math.round((Number(val) || 0) * 100) / 100);
+
+function pushAudit(db: any, user: any, action: string, details: string) {
+  db.auditLogs = [
+    {
+      id: `AUD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+      user: user.name,
+      role: user.role,
+      action,
+      details,
+    },
+    ...(db.auditLogs || []).slice(0, 149),
+  ];
+}
+
+// 1. Projects & Floor-Wise Progress
+app.post("/api/admin/projects", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "শুধুমাত্র Owner বা Manager প্রজেক্ট তৈরি/সম্পাদনা করতে পারবেন।" });
+  }
+  const b = req.body || {};
+  if (!b.name || !String(b.name).trim()) {
+    return res.status(400).json({ error: "প্রজেক্টের নাম প্রয়োজন।" });
+  }
+  const db = getDb();
+  const floorsCount = Math.max(1, Math.min(40, Math.floor(Number(b.floorsCount) || 1)));
+  const contractedArea = Math.max(100, Number(b.contractedArea) || floorsCount * 2000);
+  const perFloorArea = Math.round(contractedArea / floorsCount);
+
+  const existingIdx = b.id ? (db.projects || []).findIndex((p: any) => p.id === b.id) : -1;
+  if (existingIdx >= 0) {
+    const existing = db.projects[existingIdx];
+    const updated = {
+      ...existing,
+      name: String(b.name).trim(),
+      clientName: String(b.clientName || existing.clientName),
+      clientPhone: String(b.clientPhone || existing.clientPhone || OWNER_PHONE_DEFAULT),
+      address: String(b.address || existing.address),
+      contractAmount: roundMoney(b.contractAmount ?? existing.contractAmount),
+      contractedArea,
+      manager: String(b.manager || existing.manager),
+      supervisor: String(b.supervisor || existing.supervisor),
+      expectedEndDate: String(b.expectedEndDate || existing.expectedEndDate),
+      status: String(b.status || existing.status),
+    };
+    db.projects[existingIdx] = updated;
+    pushAudit(db, user, "Updated Project", `${updated.id}: ${updated.name}`);
+    saveDb(db);
+    return res.json({ success: true, project: updated });
+  }
+
+  const newId = `PRJ-${String((db.projects?.length || 0) + 1).padStart(3, "0")}`;
+  const floors = Array.from({ length: floorsCount }, (_, i) => ({
+    floorNum: i + 1,
+    floorName: `Floor ${i + 1}`,
+    area: perFloorArea,
+    completedArea: 0,
+    tilesStatus: "Pending",
+    marbleStatus: "Pending",
+    graniteStatus: "Pending",
+    qualityStatus: "Pending",
+    notes: "",
+    updatedBy: user.name,
+    updatedAt: new Date().toISOString().split("T")[0],
+  }));
+
+  const project = {
+    id: newId,
+    name: String(b.name).trim(),
+    clientName: String(b.clientName || "Valued Client").trim(),
+    clientPhone: String(b.clientPhone || OWNER_PHONE_DEFAULT).trim(),
+    address: String(b.address || "Faridpur, Bangladesh").trim(),
+    floorsCount,
+    contractedArea,
+    startDate: String(b.startDate || new Date().toISOString().split("T")[0]),
+    expectedEndDate: String(b.expectedEndDate || "2027-06-30"),
+    contractAmount: roundMoney(b.contractAmount || contractedArea * 220),
+    manager: String(b.manager || "Aminul Islam"),
+    supervisor: String(b.supervisor || "Jahangir Alam"),
+    status: String(b.status || "In Progress"),
+    floors,
+  };
+  db.projects = [project, ...(db.projects || [])];
+
+  if (b.createDocumentFolder !== false) {
+    db.documents = [
+      {
+        id: `DOC-${Date.now().toString().slice(-4)}`,
+        title: `${project.name} — Project Master Folder & Blueprint`,
+        type: "Project Folder",
+        folderType: "Project",
+        entityId: project.id,
+        projectId: project.id,
+        uploadDate: new Date().toISOString().split("T")[0],
+        size: "Folder",
+        uploadedBy: user.name,
+        tags: ["project-folder", project.id.toLowerCase()],
+        version: 1,
+        archived: false,
+        storageFile: "",
+      },
+      ...(db.documents || []),
+    ];
+  }
+  pushAudit(db, user, "Created Project", `${project.id}: ${project.name}`);
+  saveDb(db);
+  res.status(201).json({ success: true, project });
+});
+
+app.post("/api/admin/projects/:id/floors/:floorNum", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const proj = (db.projects || []).find((p: any) => p.id.toLowerCase() === String(req.params.id).toLowerCase());
+  if (!proj) return res.status(404).json({ error: "প্রজেক্ট পাওয়া যায়নি।" });
+  const fl = (proj.floors || []).find((f: any) => Number(f.floorNum) === Number(req.params.floorNum));
+  if (!fl) return res.status(404).json({ error: "ফ্লোর পাওয়া যায়নি।" });
+
+  const b = req.body || {};
+  if (b.completedArea !== undefined) {
+    const val = Math.max(0, Number(b.completedArea) || 0);
+    if (val > Number(fl.area || 0)) {
+      return res.status(400).json({ error: `সম্পন্ন এলাকা ফ্লোরের মোট এলাকা (${fl.area} sq ft)-এর চেয়ে বেশি হতে পারবে না।` });
+    }
+    fl.completedArea = val;
+  }
+  if (b.tilesStatus) fl.tilesStatus = String(b.tilesStatus);
+  if (b.marbleStatus) fl.marbleStatus = String(b.marbleStatus);
+  if (b.graniteStatus) fl.graniteStatus = String(b.graniteStatus);
+  if (b.qualityStatus) fl.qualityStatus = String(b.qualityStatus);
+  if (b.notes !== undefined) fl.notes = String(b.notes).slice(0, 400);
+  fl.updatedBy = user.name;
+  fl.updatedAt = new Date().toISOString().replace("T", " ").slice(0, 16);
+
+  pushAudit(db, user, "Updated Floor Progress", `${proj.id} Floor ${fl.floorNum} (${fl.completedArea}/${fl.area} sq ft)`);
+  saveDb(db);
+  res.json({ success: true, floor: fl, project: proj });
+});
+
+// 2. HR: Employees, Attendance, Leave & Payroll
+app.post("/api/admin/employees", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  if (!b.name || !String(b.name).trim()) {
+    return res.status(400).json({ error: "কর্মীর নাম প্রয়োজন।" });
+  }
+  const db = getDb();
+  const idx = b.id ? (db.employees || []).findIndex((e: any) => e.id === b.id) : -1;
+  const record = {
+    id: b.id || `EMP-${String((db.employees?.length || 0) + 101)}`,
+    name: String(b.name).trim(),
+    phone: String(b.phone || "").trim(),
+    address: String(b.address || "Faridpur").trim(),
+    department: String(b.department || "Finishing & Tiling"),
+    category: String(b.category || "Skilled Tile Worker"),
+    designation: String(b.designation || "Tile Setter"),
+    salaryType: b.salaryType === "Daily" ? "Daily" : "Monthly",
+    salaryAmount: roundMoney(b.salaryAmount || 20000),
+    assignedProject: String(b.assignedProject || "PRJ-001"),
+    shift: String(b.shift || "Day (8 AM - 5 PM)"),
+    overtimeHours: Math.max(0, Number(b.overtimeHours) || 0),
+    performanceScore: Math.min(100, Math.max(0, Number(b.performanceScore) || 90)),
+    photoUrl: b.photoUrl ? String(b.photoUrl) : "",
+    status: String(b.status || "Active"),
+    joiningDate: String(b.joiningDate || new Date().toISOString().split("T")[0]),
+  };
+  if (idx >= 0) {
+    db.employees[idx] = { ...db.employees[idx], ...record };
+  } else {
+    db.employees = [record, ...(db.employees || [])];
+  }
+  pushAudit(db, user, idx >= 0 ? "Updated Employee" : "Created Employee", `${record.id}: ${record.name}`);
+  saveDb(db);
+  res.json({ success: true, employee: record });
+});
+
+app.post("/api/admin/attendance", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const b = req.body || {};
+  const db = getDb();
+  const emp = (db.employees || []).find((e: any) => e.id === b.employeeId) || db.employees?.[0];
+  if (!emp) return res.status(400).json({ error: "কর্মী খুঁজে পাওয়া যায়নি।" });
+
+  const att = {
+    id: `ATT-${Date.now().toString().slice(-5)}`,
+    date: String(b.date || new Date().toISOString().split("T")[0]),
+    employeeId: emp.id,
+    employeeName: emp.name,
+    projectId: String(b.projectId || emp.assignedProject || "PRJ-001"),
+    status: ["Present", "Half-Day", "Absent"].includes(b.status) ? b.status : "Present",
+    overtimeHours: Math.max(0, Number(b.overtimeHours) || 0),
+    supervisor: user.name,
+  };
+  db.attendance = [att, ...(db.attendance || [])];
+  pushAudit(db, user, "Marked Attendance", `${att.employeeName} (${att.status}) on ${att.projectId}`);
+  saveDb(db);
+  res.json({ success: true, attendance: att });
+});
+
+app.post("/api/admin/leave", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const b = req.body || {};
+  const db = getDb();
+  const emp = (db.employees || []).find((e: any) => e.id === b.employeeId);
+  const leave = {
+    id: `LVE-${Date.now().toString().slice(-4)}`,
+    employeeId: emp?.id || String(b.employeeId || user.id),
+    employeeName: emp?.name || user.name,
+    type: String(b.type || "Casual"),
+    startDate: String(b.startDate || new Date().toISOString().split("T")[0]),
+    endDate: String(b.endDate || b.startDate || new Date().toISOString().split("T")[0]),
+    reason: String(b.reason || "Personal leave"),
+    status: "Pending",
+    approvedBy: "",
+  };
+  db.leaveRequests = [leave, ...(db.leaveRequests || [])];
+  pushAudit(db, user, "Requested Leave", `${leave.employeeName} (${leave.startDate} to ${leave.endDate})`);
+  saveDb(db);
+  res.json({ success: true, leave });
+});
+
+app.post("/api/admin/leave/:id/status", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const target = (db.leaveRequests || []).find((l: any) => l.id === req.params.id);
+  if (!target) return res.status(404).json({ error: "Leave request not found" });
+  target.status = req.body?.status === "Rejected" ? "Rejected" : "Approved";
+  target.approvedBy = user.name;
+  pushAudit(db, user, "Leave Decision", `${target.id} -> ${target.status}`);
+  saveDb(db);
+  res.json({ success: true, leave: target });
+});
+
+app.post("/api/admin/payroll", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const db = getDb();
+  const emp = (db.employees || []).find((e: any) => e.id === b.employeeId);
+  if (!emp) return res.status(400).json({ error: "Employee not found" });
+  const baseSalary = roundMoney(b.baseSalary ?? emp.salaryAmount);
+  const bonus = roundMoney(b.bonus || 0);
+  const deductions = roundMoney(b.deductions || 0);
+  const netSalary = Math.max(0, Math.round((baseSalary + bonus - deductions) * 100) / 100);
+  const entry = {
+    id: `PAY-${Date.now().toString().slice(-4)}`,
+    month: String(b.month || "December 2026"),
+    employeeId: emp.id,
+    employeeName: emp.name,
+    baseSalary,
+    bonus,
+    deductions,
+    netSalary,
+    status: "Pending",
+    paidDate: "",
+  };
+  db.payroll = [entry, ...(db.payroll || [])];
+  pushAudit(db, user, "Prepared Payroll", `${entry.employeeName}: ৳${netSalary}`);
+  saveDb(db);
+  res.json({ success: true, payroll: entry });
+});
+
+app.post("/api/admin/payroll/:id/approve", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (user.role !== "Owner") {
+    return res.status(403).json({ error: "শুধুমাত্র Owner পে-রোল চূড়ান্ত অনুমোদন করতে পারবেন।" });
+  }
+  const db = getDb();
+  const target = (db.payroll || []).find((p: any) => p.id === req.params.id);
+  if (!target) return res.status(404).json({ error: "Payroll record not found" });
+  target.status = "Approved";
+  target.paidDate = new Date().toISOString().split("T")[0];
+  pushAudit(db, user, "Approved Payroll", `${target.id} (${target.employeeName}) — ৳${target.netSalary}`);
+  saveDb(db);
+  res.json({ success: true, payroll: target });
+});
+
+// 3. Daily Site Reports
+app.post("/api/admin/reports", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const db = getDb();
+  const rep = {
+    id: `REP-${String((db.dailyReports?.length || 0) + 1)}`,
+    date: String(b.date || new Date().toISOString().split("T")[0]),
+    projectId: String(b.projectId || "PRJ-001"),
+    floorNum: Math.max(1, Number(b.floorNum) || 1),
+    workersCount: Math.max(1, Number(b.workersCount) || 6),
+    workingHours: Math.max(1, Number(b.workingHours) || 8),
+    completedSqFt: Math.max(0, Number(b.completedSqFt) || 0),
+    materialsUsed: String(b.materialsUsed || "Porcelain tiles, Adhesive, Grout"),
+    progressNotes: String(b.progressNotes || "Daily progress logged"),
+    expenses: roundMoney(b.expenses || 0),
+    delays: String(b.delays || "None"),
+    photoUrl: b.photoUrl ? String(b.photoUrl) : "",
+    supervisor: user.name,
+    status: user.role === "Owner" || user.role === "Manager" ? "Approved" : "Pending",
+  };
+  db.dailyReports = [rep, ...(db.dailyReports || [])];
+  pushAudit(db, user, "Created Site Report", `${rep.id} (${rep.projectId} Floor ${rep.floorNum})`);
+  saveDb(db);
+  res.status(201).json({ success: true, report: rep });
+});
+
+// 4. Finance: Quotations Status, Transactions & Invoices
+app.post("/api/admin/quotations/status", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const { id, status } = req.body || {};
+  const db = getDb();
+  const q = (db.quotations || []).find((item: any) => item.id === id);
+  if (!q) return res.status(404).json({ error: "Quotation not found" });
+  q.status = ["Approved", "Pending", "Rejected"].includes(status) ? status : "Approved";
+  pushAudit(db, user, "Updated Quotation Status", `${q.id} -> ${q.status}`);
+  saveDb(db);
+  res.json({ success: true, quotation: q });
+});
+
+app.post("/api/admin/transactions", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "আর্থিক লেনদেন এন্ট্রির অনুমতি নেই।" });
+  }
+  const b = req.body || {};
+  const amount = roundMoney(b.amount);
+  if (amount <= 0) return res.status(400).json({ error: "সঠিক টাকার পরিমাণ লিখুন।" });
+
+  const db = getDb();
+  const trx = {
+    id: `TRX-${String((db.transactions?.length || 0) + 1).padStart(3, "0")}`,
+    date: String(b.date || new Date().toISOString().split("T")[0]),
+    projectId: String(b.projectId || "PRJ-001"),
+    type: b.type === "Income" ? "Income" : "Expense",
+    category: String(b.category || "General"),
+    description: String(b.description || "ERP Entry"),
+    amount,
+    method: String(b.method || "Cash"),
+    recordedBy: user.name,
+    status: "Approved",
+  };
+  db.transactions = [trx, ...(db.transactions || [])];
+  pushAudit(db, user, "Recorded Transaction", `${trx.type} ${trx.id}: ৳${trx.amount} (${trx.projectId})`);
+  saveDb(db);
+  res.status(201).json({ success: true, transaction: trx });
+});
+
+app.post("/api/admin/invoices", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const amount = roundMoney(b.amount);
+  if (amount <= 0) return res.status(400).json({ error: "ইনভয়েসের পরিমাণ শূন্যের বেশি হতে হবে।" });
+  const paidAmount = Math.min(amount, roundMoney(b.paidAmount || 0));
+  const db = getDb();
+  const proj = (db.projects || []).find((p: any) => p.id === b.projectId);
+  const inv = {
+    id: `INV-${String((db.invoices?.length || 0) + 1).padStart(3, "0")}`,
+    date: new Date().toISOString().split("T")[0],
+    projectId: String(b.projectId || "PRJ-001"),
+    clientName: String(b.clientName || proj?.clientName || "Client"),
+    title: String(b.title || "Progress Milestone Invoice"),
+    amount,
+    paidAmount,
+    dueDate: String(b.dueDate || new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0]),
+    status: paidAmount >= amount ? "Paid" : paidAmount > 0 ? "Partial" : "Unpaid",
+    recordedBy: user.name,
+  };
+  db.invoices = [inv, ...(db.invoices || [])];
+  pushAudit(db, user, "Created Invoice", `${inv.id} for ${inv.clientName}: ৳${inv.amount}`);
+  saveDb(db);
+  res.status(201).json({ success: true, invoice: inv });
+});
+
+app.post("/api/admin/invoices/:id/status", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const inv = (db.invoices || []).find((i: any) => i.id === req.params.id);
+  if (!inv) return res.status(404).json({ error: "Invoice not found" });
+  const addedPayment = roundMoney(req.body?.paymentAmount || 0);
+  if (addedPayment > 0) {
+    inv.paidAmount = Math.min(inv.amount, roundMoney(inv.paidAmount + addedPayment));
+  } else if (req.body?.status === "Paid") {
+    inv.paidAmount = inv.amount;
+  }
+  inv.status = inv.paidAmount >= inv.amount ? "Paid" : inv.paidAmount > 0 ? "Partial" : "Unpaid";
+  pushAudit(db, user, "Updated Invoice Payment", `${inv.id}: Paid ৳${inv.paidAmount}/${inv.amount}`);
+  saveDb(db);
+  res.json({ success: true, invoice: inv });
+});
+
+// 5. Materials & Inventory Management (Atomic Movement Ledger)
+app.post("/api/admin/materials", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  if (!b.name || !String(b.name).trim()) {
+    return res.status(400).json({ error: "উপাদানের নাম প্রয়োজন।" });
+  }
+  const db = getDb();
+  const mat = {
+    id: b.id || `MAT-${String((db.materials?.length || 0) + 1).padStart(3, "0")}`,
+    name: String(b.name).trim(),
+    category: String(b.category || "Tiles"),
+    specification: String(b.specification || "Grade A Material"),
+    unit: String(b.unit || "Sq. Ft."),
+    stockQty: Math.max(0, Number(b.stockQty) || 0),
+    minStockThreshold: Math.max(0, Number(b.minStockThreshold) || 100),
+    unitCost: roundMoney(b.unitCost || 120),
+    supplierId: String(b.supplierId || "SUP-001"),
+    warehouseLocation: String(b.warehouseLocation || "Ambikapur Main Store"),
+  };
+  const idx = (db.materials || []).findIndex((m: any) => m.id === mat.id);
+  if (idx >= 0) {
+    db.materials[idx] = { ...db.materials[idx], ...mat };
+  } else {
+    db.materials = [mat, ...(db.materials || [])];
+  }
+  pushAudit(db, user, "Saved Material", `${mat.id}: ${mat.name}`);
+  saveDb(db);
+  res.json({ success: true, material: mat });
+});
+
+app.post("/api/admin/inventory/move", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const qty = Number(b.qty) || 0;
+  if (qty <= 0) return res.status(400).json({ error: "পরিমাণ শূন্যের বেশি হতে হবে।" });
+
+  const db = getDb();
+  const mat = (db.materials || []).find((m: any) => m.id === b.materialId);
+  if (!mat) return res.status(404).json({ error: "ম্যাটেরিয়াল পাওয়া যায়নি।" });
+
+  const moveType = ["Stock In", "Stock Out", "Allocation", "Transfer", "Damage"].includes(b.type)
+    ? b.type
+    : "Allocation";
+
+  if (moveType !== "Stock In" && Number(mat.stockQty) < qty) {
+    return res.status(400).json({ error: `পর্যাপ্ত স্টক নেই। বর্তমান স্টক: ${mat.stockQty} ${mat.unit}` });
+  }
+
+  mat.stockQty = moveType === "Stock In"
+    ? Number(mat.stockQty) + qty
+    : Number(mat.stockQty) - qty;
+
+  const movement = {
+    id: `MOV-${String((db.inventoryMovements?.length || 0) + 1).padStart(3, "0")}`,
+    date: new Date().toISOString().split("T")[0],
+    materialId: mat.id,
+    materialName: mat.name,
+    type: moveType,
+    qty,
+    projectId: String(b.projectId || ""),
+    supplierId: String(b.supplierId || ""),
+    note: String(b.note || `${moveType} recorded`),
+    recordedBy: user.name,
+  };
+  db.inventoryMovements = [movement, ...(db.inventoryMovements || [])];
+  pushAudit(db, user, "Inventory Movement", `${moveType} ${qty} ${mat.unit} of ${mat.id}`);
+  saveDb(db);
+  res.json({ success: true, movement, material: mat });
+});
+
+// 6. Suppliers & Purchase Orders
+app.post("/api/admin/suppliers", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  if (!b.name || !String(b.name).trim()) return res.status(400).json({ error: "সাপ্লায়ারের নাম প্রয়োজন।" });
+  const db = getDb();
+  const sup = {
+    id: b.id || `SUP-${String((db.suppliers?.length || 0) + 1).padStart(3, "0")}`,
+    name: String(b.name).trim(),
+    contactPerson: String(b.contactPerson || "").trim(),
+    phone: String(b.phone || "").trim(),
+    category: String(b.category || "Tiles & Marble"),
+    address: String(b.address || "Faridpur / Dhaka"),
+    rating: Math.min(5, Math.max(1, Number(b.rating) || 4.5)),
+    notes: String(b.notes || ""),
+  };
+  db.suppliers = [sup, ...(db.suppliers || []).filter((s: any) => s.id !== sup.id)];
+  pushAudit(db, user, "Saved Supplier", `${sup.id}: ${sup.name}`);
+  saveDb(db);
+  res.json({ success: true, supplier: sup });
+});
+
+app.post("/api/admin/purchase-orders", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const qty = Math.max(1, Number(b.qty) || 1);
+  const unitPrice = roundMoney(b.unitPrice || 100);
+  const db = getDb();
+  const sup = (db.suppliers || []).find((s: any) => s.id === b.supplierId);
+  const mat = (db.materials || []).find((m: any) => m.id === b.materialId);
+  const po = {
+    id: `PO-${String((db.purchaseOrders?.length || 0) + 1).padStart(3, "0")}`,
+    date: new Date().toISOString().split("T")[0],
+    supplierId: sup?.id || String(b.supplierId || "SUP-001"),
+    supplierName: sup?.name || String(b.supplierName || "Supplier"),
+    projectId: String(b.projectId || "PRJ-001"),
+    materialId: mat?.id || String(b.materialId || ""),
+    materialName: mat?.name || String(b.materialName || "Construction Material"),
+    qty,
+    unitPrice,
+    totalAmount: roundMoney(qty * unitPrice),
+    status: "Ordered",
+    expectedDate: String(b.expectedDate || new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0]),
+    approvedBy: user.role === "Owner" ? user.name : "",
+    notes: String(b.notes || ""),
+  };
+  db.purchaseOrders = [po, ...(db.purchaseOrders || [])];
+  pushAudit(db, user, "Created Purchase Order", `${po.id}: ${po.materialName} (${po.qty})`);
+  saveDb(db);
+  res.status(201).json({ success: true, purchaseOrder: po });
+});
+
+app.post("/api/admin/purchase-orders/:id/status", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const po = (db.purchaseOrders || []).find((p: any) => p.id === req.params.id);
+  if (!po) return res.status(404).json({ error: "Purchase order not found" });
+
+  const prevStatus = po.status;
+  const nextStatus = ["Draft", "Ordered", "Delivered", "Cancelled"].includes(req.body?.status)
+    ? req.body.status
+    : "Delivered";
+  po.status = nextStatus;
+
+  // Atomic stock receive when transitioning to Delivered for first time
+  if (nextStatus === "Delivered" && prevStatus !== "Delivered" && po.materialId) {
+    const mat = (db.materials || []).find((m: any) => m.id === po.materialId);
+    if (mat) {
+      mat.stockQty = Number(mat.stockQty) + Number(po.qty);
+      db.inventoryMovements = [
+        {
+          id: `MOV-${String((db.inventoryMovements?.length || 0) + 1).padStart(3, "0")}`,
+          date: new Date().toISOString().split("T")[0],
+          materialId: mat.id,
+          materialName: mat.name,
+          type: "Stock In",
+          qty: Number(po.qty),
+          projectId: po.projectId,
+          supplierId: po.supplierId,
+          note: `Auto Stock-In from ${po.id}`,
+          recordedBy: user.name,
+        },
+        ...(db.inventoryMovements || []),
+      ];
+    }
+  }
+  pushAudit(db, user, "Updated Purchase Order", `${po.id} -> ${po.status}`);
+  saveDb(db);
+  res.json({ success: true, purchaseOrder: po });
+});
+
+// 7. Quality Control & Site Inspections
+app.post("/api/admin/inspections", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const checklist = Array.isArray(b.checklistItems) && b.checklistItems.length > 0
+    ? b.checklistItems.map((it: any) => ({ label: String(it.label || "Check"), passed: Boolean(it.passed) }))
+    : [
+        { label: "Laser Level Flatness Check", passed: true },
+        { label: "Joint Alignment & Grouting", passed: true },
+        { label: "Hollowness Tap Test", passed: true },
+      ];
+  const passedCount = checklist.filter((c: any) => c.passed).length;
+  const scorePercent = Math.round((passedCount / checklist.length) * 100);
+  const db = getDb();
+  const ins = {
+    id: `INS-${String((db.inspections?.length || 0) + 1).padStart(3, "0")}`,
+    date: new Date().toISOString().split("T")[0],
+    projectId: String(b.projectId || "PRJ-001"),
+    floorNum: Math.max(1, Number(b.floorNum) || 1),
+    category: String(b.category || "Tiles"),
+    checklistItems: checklist,
+    scorePercent,
+    defectsFound: String(b.defectsFound || (scorePercent === 100 ? "None" : "Minor adjustment needed")),
+    correctiveAction: String(b.correctiveAction || (scorePercent === 100 ? "Approved" : "Fix before sign-off")),
+    photoUrl: b.photoUrl ? String(b.photoUrl) : "",
+    status: scorePercent >= 85 ? "Passed" : "Action Required",
+    inspector: user.name,
+    approvedBy: scorePercent >= 85 && ["Owner", "Manager"].includes(user.role) ? user.name : "",
+  };
+  db.inspections = [ins, ...(db.inspections || [])];
+  pushAudit(db, user, "Logged Quality Inspection", `${ins.id} (${ins.projectId} Floor ${ins.floorNum}) — ${scorePercent}%`);
+  saveDb(db);
+  res.status(201).json({ success: true, inspection: ins });
+});
+
+// 8. Tasks, Schedules & Workflow
+app.post("/api/admin/tasks", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  if (!b.title || !String(b.title).trim()) return res.status(400).json({ error: "টাস্কের শিরোনাম প্রয়োজন।" });
+  const db = getDb();
+  const emp = (db.employees || []).find((e: any) => e.id === b.assignedToId);
+  const task = {
+    id: `TSK-${String((db.tasks?.length || 0) + 1).padStart(3, "0")}`,
+    title: String(b.title).trim(),
+    description: String(b.description || ""),
+    projectId: String(b.projectId || "PRJ-001"),
+    floorNum: Math.max(1, Number(b.floorNum) || 1),
+    assignedToId: emp?.id || String(b.assignedToId || "EMP-101"),
+    assignedToName: emp?.name || String(b.assignedToName || "Assigned Worker"),
+    priority: ["Low", "Medium", "High", "Urgent"].includes(b.priority) ? b.priority : "Medium",
+    status: ["Todo", "In Progress", "Review", "Done"].includes(b.status) ? b.status : "Todo",
+    dueDate: String(b.dueDate || new Date(Date.now() + 2 * 86400000).toISOString().split("T")[0]),
+    createdBy: user.name,
+    createdAt: new Date().toISOString().split("T")[0],
+  };
+  db.tasks = [task, ...(db.tasks || [])];
+  pushAudit(db, user, "Created Task", `${task.id}: ${task.title}`);
+  saveDb(db);
+  res.status(201).json({ success: true, task });
+});
+
+app.post("/api/admin/tasks/:id/status", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const db = getDb();
+  const task = (db.tasks || []).find((t: any) => t.id === req.params.id);
+  if (!task) return res.status(404).json({ error: "Task not found" });
+  const nextStatus = req.body?.status;
+  if (!["Todo", "In Progress", "Review", "Done"].includes(nextStatus)) {
+    return res.status(400).json({ error: "Invalid task status" });
+  }
+  task.status = nextStatus;
+  pushAudit(db, user, "Updated Task Status", `${task.id} -> ${task.status}`);
+  saveDb(db);
+  res.json({ success: true, task });
+});
+
+// 9. Document Management Center (Private Storage + Auth Download)
+app.post("/api/admin/documents", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant", "Project Supervisor"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  if (!b.title || !String(b.title).trim()) {
+    return res.status(400).json({ error: "ডকুমেন্টের নাম প্রয়োজন।" });
+  }
+
+  let storageFile = "";
+  let fileSizeLabel = String(b.size || "Record");
+  if (b.dataUrl) {
+    const match = /^data:([a-zA-Z0-9.+/-]+);base64,(.+)$/.exec(String(b.dataUrl));
+    if (!match) return res.status(400).json({ error: "অবৈধ ফাইল ফরম্যাট।" });
+    const mime = match[1].toLowerCase();
+    const allowedMimes = new Map<string, string>([
+      ["application/pdf", "pdf"],
+      ["image/png", "png"],
+      ["image/jpeg", "jpg"],
+      ["image/jpg", "jpg"],
+      ["image/webp", "webp"],
+      ["text/plain", "txt"],
+      ["text/csv", "csv"],
+      ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"],
+      ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"],
+    ]);
+    const ext = allowedMimes.get(mime);
+    if (!ext) {
+      return res.status(400).json({ error: "শুধুমাত্র PDF, PNG, JPG, WEBP, CSV, TXT, DOCX বা XLSX আপলোড করা যাবে।" });
+    }
+    const buf = Buffer.from(match[2], "base64");
+    if (buf.length > 15 * 1024 * 1024) {
+      return res.status(400).json({ error: "ফাইলের সাইজ ১৫ MB এর কম হতে হবে।" });
+    }
+    const safeSlug = String(b.title).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 28) || "doc";
+    storageFile = `${safeSlug}_${Date.now()}.${ext}`;
+    const resolved = path.resolve(PRIVATE_DOCS_DIR, storageFile);
+    if (!resolved.startsWith(PRIVATE_DOCS_DIR + path.sep)) {
+      return res.status(400).json({ error: "Invalid file path" });
+    }
+    fs.writeFileSync(resolved, buf);
+    fileSizeLabel = buf.length >= 1024 * 1024
+      ? `${(buf.length / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(buf.length / 1024))} KB`;
+  }
+
+  const db = getDb();
+  const doc = {
+    id: `DOC-${Date.now().toString().slice(-4)}`,
+    title: String(b.title).trim(),
+    type: String(b.type || "Contract"),
+    folderType: ["Project", "Employee", "Client", "Supplier", "Finance"].includes(b.folderType) ? b.folderType : "Project",
+    entityId: String(b.entityId || b.projectId || "GENERAL"),
+    projectId: String(b.projectId || ""),
+    uploadDate: new Date().toISOString().split("T")[0],
+    size: fileSizeLabel,
+    uploadedBy: user.name,
+    tags: Array.isArray(b.tags) ? b.tags.map(String) : String(b.tags || "").split(",").map((s: string) => s.trim()).filter(Boolean),
+    version: Math.max(1, Number(b.version) || 1),
+    archived: false,
+    storageFile,
+  };
+  db.documents = [doc, ...(db.documents || [])];
+  pushAudit(db, user, "Uploaded Document", `${doc.id}: ${doc.title} [${doc.folderType}]`);
+  saveDb(db);
+  res.status(201).json({ success: true, document: doc });
+});
+
+app.get("/api/admin/documents/:id/download", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const db = getDb();
+  const doc = (db.documents || []).find((d: any) => d.id === req.params.id);
+  if (!doc) return res.status(404).json({ error: "Document not found" });
+  if (doc.folderType === "Finance" && !["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  if (!doc.storageFile) {
+    return res.status(404).json({ error: "এই ডকুমেন্টে সংযুক্ত ফাইল নেই (মেটাডাটা রেকর্ড)।" });
+  }
+  const resolved = path.resolve(PRIVATE_DOCS_DIR, String(doc.storageFile));
+  if (!resolved.startsWith(PRIVATE_DOCS_DIR + path.sep) || !fs.existsSync(resolved)) {
+    return res.status(404).json({ error: "Document file missing" });
+  }
+  res.download(resolved, doc.storageFile);
+});
+
+app.post("/api/admin/documents/:id/archive", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const doc = (db.documents || []).find((d: any) => d.id === req.params.id);
+  if (!doc) return res.status(404).json({ error: "Document not found" });
+  doc.archived = !doc.archived;
+  pushAudit(db, user, doc.archived ? "Archived Document" : "Restored Document", doc.id);
+  saveDb(db);
+  res.json({ success: true, document: doc });
+});
+
+// 10. Client CRM
+app.post("/api/admin/customers", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  if (!b.name || !b.phone) return res.status(400).json({ error: "নাম ও মোবাইল নম্বর প্রয়োজন।" });
+  const db = getDb();
+  if (!db.customers) db.customers = [];
+  const cust = {
+    id: b.id || `CUST-${String(db.customers.length + 1).padStart(3, "0")}`,
+    name: String(b.name).trim(),
+    phone: String(b.phone).trim(),
+    buildingName: String(b.buildingName || ""),
+    location: String(b.location || "Faridpur"),
+    totalProjects: Math.max(1, Number(b.totalProjects) || 1),
+    notes: String(b.notes || ""),
+    communicationLogs: Array.isArray(b.communicationLogs) ? b.communicationLogs : [],
+    registeredDate: new Date().toISOString().split("T")[0],
+  };
+  db.customers = [cust, ...db.customers.filter((c: any) => c.id !== cust.id)];
+  pushAudit(db, user, "Saved Client Profile", `${cust.id}: ${cust.name}`);
+  saveDb(db);
+  res.json({ success: true, customer: cust });
+});
+
+app.post("/api/admin/customers/:id/note", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const cust = (db.customers || []).find((c: any) => c.id === req.params.id);
+  if (!cust) return res.status(404).json({ error: "Client not found" });
+  const note = String(req.body?.note || "").trim();
+  if (!note) return res.status(400).json({ error: "নোট খালি রাখা যাবে না।" });
+  if (!Array.isArray(cust.communicationLogs)) cust.communicationLogs = [];
+  cust.communicationLogs.unshift({
+    date: new Date().toISOString().replace("T", " ").slice(0, 16),
+    by: user.name,
+    note,
+  });
+  pushAudit(db, user, "Logged Client Note", `${cust.id}: ${note.slice(0, 60)}`);
+  saveDb(db);
+  res.json({ success: true, customer: cust });
+});
+
+// 11. Owner User Role & Password Recovery
+app.post("/api/admin/users/reset-password", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (user.role !== "Owner") {
+    return res.status(403).json({ error: "শুধুমাত্র Owner অন্য ইউজারের পাসওয়ার্ড রিসেট করতে পারবেন।" });
+  }
+  const { userId, newPassword } = req.body || {};
+  if (!newPassword || String(newPassword).length < 8) {
+    return res.status(400).json({ error: "নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।" });
+  }
+  const db = getDb();
+  const target = (db.users || []).find((u: any) => u.id === userId);
+  if (!target) return res.status(404).json({ error: "User not found" });
+  target.passwordHash = hashPassword(String(newPassword));
+  pushAudit(db, user, "Reset Staff Password", `Reset password for ${target.name} (${target.role})`);
+  saveDb(db);
+  res.json({ success: true });
+});
+
+app.post("/api/admin/users/role", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (user.role !== "Owner") {
+    return res.status(403).json({ error: "শুধুমাত্র Owner রোল পরিবর্তন করতে পারবেন।" });
+  }
+  const { userId, role, active } = req.body || {};
+  const db = getDb();
+  const target = (db.users || []).find((u: any) => u.id === userId);
+  if (!target) return res.status(404).json({ error: "User not found" });
+  if (target.id === user.id && role && role !== "Owner") {
+    return res.status(400).json({ error: "Owner নিজের রোল অপসারণ করতে পারবেন না।" });
+  }
+  if (role && ["Owner", "Manager", "Accountant", "Project Supervisor", "Permanent Employee"].includes(role)) {
+    target.role = role;
+  }
+  if (active !== undefined) {
+    target.active = Boolean(active);
+  }
+  pushAudit(db, user, "Updated User Permissions", `${target.name} -> ${target.role} (active: ${target.active})`);
+  saveDb(db);
+  res.json({ success: true, users: sanitizeUsersForClient(db.users) });
+});
+
 async function generateTextWithFallback(params: {
   contents: any;
   systemInstruction: string;
@@ -1540,10 +2537,160 @@ const voiceAgentTools: FunctionDeclaration[] = [
       properties: {
         tab: {
           type: Type.STRING,
-          description: "Target tab ID: 'overview', 'catalog_cms', 'employees', 'attendance', 'projects', 'reports', 'quotations', 'accounts', 'documents', 'urls', 'owner'",
+          description: "Target tab ID: 'overview', 'projects', 'tasks', 'employees', 'attendance', 'inventory', 'procurement', 'quotations', 'accounts', 'quality', 'documents', 'clients', 'reports', 'catalog_cms', 'ai', 'urls', 'owner'",
         },
       },
       required: ["tab"],
+    },
+  },
+  {
+    name: "create_project",
+    description: "Create a new construction/flooring project with floor-wise setup and an automatic document folder (Owner/Manager only).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        name: { type: Type.STRING, description: "Project name" },
+        clientName: { type: Type.STRING },
+        clientPhone: { type: Type.STRING },
+        address: { type: Type.STRING },
+        floorsCount: { type: Type.NUMBER },
+        contractedArea: { type: Type.NUMBER },
+        contractAmount: { type: Type.NUMBER },
+      },
+      required: ["name", "clientName", "floorsCount", "contractedArea"],
+    },
+  },
+  {
+    name: "create_employee",
+    description: "Add a new employee or technician profile in HR (Owner/Manager only).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        name: { type: Type.STRING },
+        phone: { type: Type.STRING },
+        designation: { type: Type.STRING },
+        department: { type: Type.STRING },
+        salaryType: { type: Type.STRING, description: "Daily or Monthly" },
+        salaryAmount: { type: Type.NUMBER },
+        assignedProject: { type: Type.STRING },
+      },
+      required: ["name", "phone", "designation", "salaryAmount"],
+    },
+  },
+  {
+    name: "create_task",
+    description: "Create a scheduled workflow task for a site or team member.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        projectId: { type: Type.STRING },
+        assignee: { type: Type.STRING },
+        priority: { type: Type.STRING, description: "Low, Medium, High, or Urgent" },
+        dueDate: { type: Type.STRING, description: "YYYY-MM-DD" },
+        notes: { type: Type.STRING },
+      },
+      required: ["title", "projectId"],
+    },
+  },
+  {
+    name: "update_task_status",
+    description: "Update the status of an existing workflow task (Todo, In Progress, Review, or Done).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        taskId: { type: Type.STRING, description: "Task ID like TSK-001" },
+        status: { type: Type.STRING, description: "Todo, In Progress, Review, or Done" },
+      },
+      required: ["taskId", "status"],
+    },
+  },
+  {
+    name: "manage_inventory",
+    description: "Record a stock movement (Stock In, Stock Out, Project Allocation, Transfer, or Damage) for a material in Inventory.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        materialId: { type: Type.STRING, description: "Material ID like MAT-001" },
+        type: { type: Type.STRING, description: "Stock In, Stock Out, Project Allocation, Transfer, or Damage" },
+        quantity: { type: Type.NUMBER },
+        projectId: { type: Type.STRING },
+        notes: { type: Type.STRING },
+      },
+      required: ["materialId", "type", "quantity"],
+    },
+  },
+  {
+    name: "create_purchase_order",
+    description: "Create a supplier Purchase Order for materials (Owner/Manager/Accountant only).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        supplierId: { type: Type.STRING, description: "Supplier ID like SUP-001" },
+        projectId: { type: Type.STRING },
+        materialName: { type: Type.STRING },
+        quantity: { type: Type.NUMBER },
+        unitCost: { type: Type.NUMBER },
+      },
+      required: ["materialName", "quantity", "unitCost"],
+    },
+  },
+  {
+    name: "record_quality_inspection",
+    description: "Record a site quality control inspection checklist & score for a project floor.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        projectId: { type: Type.STRING },
+        floorNum: { type: Type.NUMBER },
+        areaChecked: { type: Type.STRING },
+        levelingPass: { type: Type.BOOLEAN },
+        groutingPass: { type: Type.BOOLEAN },
+        hollowSoundPass: { type: Type.BOOLEAN },
+        defectNotes: { type: Type.STRING },
+        correctiveAction: { type: Type.STRING },
+      },
+      required: ["projectId", "floorNum"],
+    },
+  },
+  {
+    name: "search_documents",
+    description: "Search private project, employee, client, supplier, or finance documents and open the Documents Vault.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        folderType: { type: Type.STRING, description: "Project, Employee, Client, Supplier, or Finance" },
+        query: { type: Type.STRING },
+      },
+    },
+  },
+  {
+    name: "create_document_record",
+    description: "Create a structured document entry / folder record in the Document Management Center.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING },
+        folderType: { type: Type.STRING, description: "Project, Employee, Client, Supplier, or Finance" },
+        entityId: { type: Type.STRING },
+        type: { type: Type.STRING },
+        tags: { type: Type.STRING },
+      },
+      required: ["title", "folderType"],
+    },
+  },
+  {
+    name: "create_invoice",
+    description: "Generate a client billing invoice in Finance & Accounts (Owner/Manager/Accountant only).",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        projectId: { type: Type.STRING },
+        clientName: { type: Type.STRING },
+        amount: { type: Type.NUMBER },
+        dueDate: { type: Type.STRING },
+      },
+      required: ["projectId", "clientName", "amount"],
     },
   },
   {
@@ -1633,7 +2780,7 @@ const voiceAgentTools: FunctionDeclaration[] = [
       properties: {
         section: {
           type: Type.STRING,
-          description: "Section to export: 'overview', 'projects', 'reports', 'quotations', 'accounts', 'employees', 'attendance', or 'custom'",
+          description: "Section to export: 'overview', 'projects', 'tasks', 'reports', 'quotations', 'accounts', 'employees', 'attendance', 'inventory', 'procurement', 'quality', 'clients', 'documents', or 'custom'",
         },
         title: { type: Type.STRING, description: "Report title in Bengali or English" },
         summaryNote: { type: Type.STRING, description: "Optional executive note or custom voice-dictated report summary" },
@@ -1713,41 +2860,197 @@ const voiceAgentTools: FunctionDeclaration[] = [
       required: ["category", "rate"],
     },
   },
+  {
+    name: "prepare_floor_update",
+    description: "Visibly open a project's floor editor on screen, prefill progress values (completedArea, tilesStatus, marbleStatus, graniteStatus, qualityStatus, notes), and validate bounds. Set autoSave=true ONLY when the user gave exact values and asked to save immediately; otherwise leave autoSave=false so the user sees the prepared form and confirms on screen.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        projectId: { type: Type.STRING, description: "Project ID like PRJ-001 (uses currently open project on screen if omitted)" },
+        floorNum: { type: Type.NUMBER, description: "Floor number e.g. 2" },
+        completedArea: { type: Type.NUMBER, description: "Updated completed area in sq ft (optional)" },
+        tilesStatus: { type: Type.STRING, description: "Pending, In Progress, or Completed" },
+        marbleStatus: { type: Type.STRING, description: "Pending, In Progress, or Completed" },
+        graniteStatus: { type: Type.STRING, description: "Pending, In Progress, or Completed" },
+        qualityStatus: { type: Type.STRING, description: "Pending, In Progress, Completed, or Passed" },
+        notes: { type: Type.STRING, description: "Work notes for this floor" },
+        autoSave: { type: Type.BOOLEAN, description: "Set true only when user explicitly asks to save directly with exact details; false opens & prefills the editor visibly for review." },
+      },
+      required: ["floorNum"],
+    },
+  },
+  {
+    name: "search_and_focus_module",
+    description: "Switch to a target ERP module, search real database records, populate the on-screen search filter, and focus matching items.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        module: {
+          type: Type.STRING,
+          description: "Module tab: 'projects', 'employees', 'inventory', 'tasks', 'documents', 'clients', 'quotations', 'accounts', 'reports', 'quality'",
+        },
+        query: { type: Type.STRING, description: "Search keyword, ID, or name" },
+        projectId: { type: Type.STRING, description: "Optional project ID to expand/focus" },
+      },
+      required: ["module"],
+    },
+  },
+  {
+    name: "prepare_form_entry",
+    description: "Visibly navigate to an ERP module ('tasks', 'reports', 'inventory') and prefill its form fields on screen so the user can review and submit.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        module: { type: Type.STRING, description: "Target module: 'tasks', 'reports', or 'inventory'" },
+        projectId: { type: Type.STRING },
+        floorNum: { type: Type.NUMBER },
+        title: { type: Type.STRING },
+        description: { type: Type.STRING },
+        priority: { type: Type.STRING },
+        completedSqFt: { type: Type.NUMBER },
+        workersCount: { type: Type.NUMBER },
+        progressNotes: { type: Type.STRING },
+        materialId: { type: Type.STRING },
+        quantity: { type: Type.NUMBER },
+      },
+      required: ["module"],
+    },
+  },
 ];
 
 const FEMALE_VOICE_NAME = "Aoede";
+
+interface ScreenContextPayload {
+  activeTab?: string;
+  selectedProjectId?: string;
+  selectedFloorNum?: number;
+  searchQuery?: string;
+}
 
 function buildRashidApaSystemInstruction(
   authUser: any,
   db: any,
   activeTab: string,
-  uploadedImageUrl?: string
+  uploadedImageUrl?: string,
+  screenContext?: ScreenContextPayload
 ): string {
   const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(authUser.role);
   const today = new Date().toISOString().split("T")[0];
+  const effectiveTab = screenContext?.activeTab || activeTab || "overview";
+  const selectedProjId = screenContext?.selectedProjectId || "";
+  const selectedProj = selectedProjId
+    ? (db.projects || []).find((p: any) => p.id.toLowerCase() === selectedProjId.toLowerCase())
+    : null;
+  const selectedFloorNum = screenContext?.selectedFloorNum ? Number(screenContext.selectedFloorNum) : undefined;
+  const selectedFloorObj =
+    selectedProj && selectedFloorNum
+      ? (selectedProj.floors || []).find((f: any) => Number(f.floorNum) === selectedFloorNum)
+      : null;
 
-  return `You are "রশিদ আপা" (Rashid Apa), a sweet, warm, natural, cheerful Bangladeshi female AI voice partner for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
+  return `You are "রশিদ আপা" (Rashid Apa), a sweet, warm, natural, cheerful Bangladeshi female AI partner & ERP Live Workspace Control Agent for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
 Speak natural, conversational, everyday Bangladeshi Bengali in a pleasant female voice—just like a real human partner talking live (warm, friendly, natural rhythm, gentle smile in tone, zero robotic phrasing).
-Always address the user affectionately as "রশিদ ভাই" (e.g., "জি রশিদ ভাই, বলুন না কী করতে হবে?", "একদম চিন্তা করবেন না রশিদ ভাই, এখনই করে দিচ্ছি!").
+Always address the user affectionately as "রশিদ ভাই" (e.g., "জি রশিদ ভাই, বলুন না কী করতে হবে?", "একদম চিন্তা করবেন না রশিদ ভাই, এখনই স্ক্রিনে খুলে দেখাচ্ছি!").
 Keep spoken replies natural, concise (1 to 3 short sentences), and easy to listen to aloud—never read out raw JSON, markdown symbols, asterisks, or brackets.
 
-CRITICAL BEHAVIOR RULES:
-1. You control BOTH the ERP operations AND the Public Website / Catalog CMS live using your tools:
-   - Add/update/delete designs in the public catalog (\`add_or_update_catalog_item\`, \`delete_catalog_item\`), update homepage hero/ethos texts (\`update_website_content\`), add cover showcase slides (\`add_cover_showcase_slide\`), update service rates (\`update_service_rate\`), create reports/quotations/transactions, mark attendance, update floors, and switch screens (\`navigate_admin_tab\`).
+CRITICAL BEHAVIOR & LIVE WORKSPACE CONTROL RULES:
+1. You control the IN-APP ERP workspace visibly using real tools (note: you operate inside this web application, never claim OS-level computer control outside the app):
+   - Projects & Floors (\`prepare_floor_update\`, \`update_project_floor\`, \`create_project\`), Search & Focus (\`search_and_focus_module\`), Form Preparation (\`prepare_form_entry\`), Tasks (\`create_task\`, \`update_task_status\`), HR & Attendance (\`create_employee\`, \`mark_attendance\`), Inventory & Suppliers (\`manage_inventory\`, \`create_purchase_order\`), Quality Control (\`record_quality_inspection\`), Documents (\`search_documents\`, \`create_document_record\`), Finance & Quotations (\`create_quotation\`, \`record_transaction\`, \`create_invoice\`, \`update_service_rate\`), Reports (\`create_daily_report\`, \`export_pdf_report\`), and Public Catalog/Site CMS (\`add_or_update_catalog_item\`, \`delete_catalog_item\`, \`update_website_content\`, \`add_cover_showcase_slide\`), plus \`navigate_admin_tab\`.
+   - When the user says "এই প্রজেক্ট" (this project) or refers to a floor without naming a project ID, resolve it from CURRENT SCREEN CONTEXT below (${selectedProj ? `${selectedProj.id} (${selectedProj.name})` : "default to first active project if clear, otherwise ask briefly"}).
+   - When asked to open, prepare, inspect, or update a floor (e.g. "এই প্রজেক্টের Floor 2-এর Marble Progress আপডেট করো"): call \`prepare_floor_update\` so the app navigates to Projects, expands the project, opens Floor 2 visibly on screen, fills in any requested values, and waits for review/confirmation unless exact numbers + direct save command were both given!
    - Whenever an \`uploadedImageUrl\` is provided below and Rashid Bhai asks to add/upload a photo, pass that exact image URL.
-2. If required details are missing, politely ask him in short natural Bengali.
+2. NEVER invent fake records, fake IDs, or unverified financial numbers. Use ONLY the live database facts below. If required details are missing, politely ask him in short natural Bengali.
 3. If he asks for a PDF, call \`export_pdf_report\`.
-4. Current screen tab: "${activeTab}". Today's date: ${today}. Logged-in user: ${authUser.name} (${authUser.role}).
+4. CURRENT SCREEN CONTEXT:
+   - Active Tab: "${effectiveTab}"
+   - Focused Project on Screen: ${selectedProj ? `${selectedProj.id} (${selectedProj.name}) — Floors: ${JSON.stringify(selectedProj.floors || [])}` : "None selected explicitly"}
+   - Focused Floor on Screen: ${selectedFloorObj ? JSON.stringify(selectedFloorObj) : "None"}
+   - Today's date: ${today}. Logged-in user: ${authUser.name} (${authUser.role}).
 ${uploadedImageUrl ? `5. PENDING UPLOADED IMAGE URL AVAILABLE RIGHT NOW: "${uploadedImageUrl}". Use this exact URL when creating a slide or catalog item.` : ""}
 
 Live Database Context:
 - Projects: ${JSON.stringify((db.projects || []).map((p: any) => ({ id: p.id, name: p.name, status: p.status, contractedArea: p.contractedArea, floorsCount: p.floorsCount })))}
 - Employees: ${JSON.stringify((db.employees || []).map((e: any) => ({ id: e.id, name: e.name, designation: e.designation, assignedProject: e.assignedProject })))}
+- Tasks: ${JSON.stringify((db.tasks || []).slice(0, 12).map((t: any) => ({ id: t.id, title: t.title, projectId: t.projectId, assignedToName: t.assignedToName, status: t.status, priority: t.priority, dueDate: t.dueDate })))}
+- Materials Stock: ${JSON.stringify((db.materials || []).map((m: any) => ({ id: m.id, name: m.name, stockQty: m.stockQty, unit: m.unit, minStockThreshold: m.minStockThreshold })))}
+- Suppliers: ${JSON.stringify((db.suppliers || []).map((s: any) => ({ id: s.id, name: s.name })))}
+- Quality Inspections (${(db.inspections || []).length}): ${JSON.stringify((db.inspections || []).slice(0, 6))}
+- Documents (${(db.documents || []).filter((d: any) => !d.archived).length}): ${JSON.stringify((db.documents || []).filter((d: any) => !d.archived).slice(0, 10).map((d: any) => ({ id: d.id, title: d.title, folderType: d.folderType, entityId: d.entityId })))}
 - Catalog Items (${(db.catalog || []).length}): ${JSON.stringify((db.catalog || []).map((c: any) => ({ id: c.id, titleBn: c.titleBn, category: c.category, pricePerSqFt: c.pricePerSqFt })))}
 - Service Rates: ${JSON.stringify(db.rates || [])}
 - Recent Reports: ${JSON.stringify((db.dailyReports || []).slice(0, 5))}
 - Recent Quotations: ${JSON.stringify((db.quotations || []).slice(0, 5))}
-${canSeeFinance ? `- Recent Transactions: ${JSON.stringify((db.transactions || []).slice(0, 6))}` : "- Financial Records: Restricted for this role"}`;
+${canSeeFinance ? `- Invoices: ${JSON.stringify((db.invoices || []).slice(0, 8))}\n- Purchase Orders: ${JSON.stringify((db.purchaseOrders || []).slice(0, 8))}\n- Recent Transactions: ${JSON.stringify((db.transactions || []).slice(0, 6))}` : "- Financial Records: Restricted for this role"}`;
+}
+
+function logAiAction(
+  db: any,
+  authUser: any,
+  source: "Voice" | "ControlCenter",
+  prompt: string,
+  actionsExecuted: string[],
+  status: "Completed" | "Awaiting Confirmation" | "Failed"
+) {
+  db.aiActionLogs = [
+    {
+      id: `AIA-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+      source,
+      user: authUser.name,
+      role: authUser.role,
+      prompt: String(prompt || "").slice(0, 160),
+      actionsExecuted,
+      status,
+    },
+    ...(db.aiActionLogs || []).slice(0, 99),
+  ];
+}
+
+function evaluateSensitiveToolCalls(functionCalls: any[], db: any, screenContext?: ScreenContextPayload) {
+  const sensitiveCall = (functionCalls || []).find((fc: any) => {
+    const a = (fc.args || {}) as any;
+    if (fc.name === "delete_catalog_item") return true;
+    if (fc.name === "record_transaction" && a.type === "Expense" && Number(a.amount) >= 50000) return true;
+    if (fc.name === "create_purchase_order" && Number(a.quantity || 1) * Number(a.unitCost || 0) >= 50000) return true;
+    if (fc.name === "manage_inventory" && String(a.type || "").toLowerCase() === "damage") return true;
+    return false;
+  });
+
+  if (!sensitiveCall) return null;
+  const sa = (sensitiveCall.args || {}) as any;
+  let summary = `সংবেদনশীল অ্যাকশন (${sensitiveCall.name}) অনুমোদনের অপেক্ষায়।`;
+  let targetTab: string | null = null;
+  let uiDirective: any = null;
+
+  if (sensitiveCall.name === "delete_catalog_item") {
+    summary = `পাবলিক ক্যাটালগ থেকে আইটেম ${sa.id} স্থায়ীভাবে মুছে ফেলা হবে।`;
+    targetTab = "catalog_cms";
+  } else if (sensitiveCall.name === "record_transaction") {
+    summary = `বড় আর্থিক ব্যয় (৳${Number(sa.amount || 0).toLocaleString()}) লেজারে এন্ট্রি করা হবে।`;
+    targetTab = "accounts";
+  } else if (sensitiveCall.name === "create_purchase_order") {
+    summary = `বড় ক্রয় আদেশ (PO) ৳${(Number(sa.quantity || 1) * Number(sa.unitCost || 0)).toLocaleString()} অনুমোদন করা হবে।`;
+    targetTab = "procurement";
+  } else if (sensitiveCall.name === "manage_inventory") {
+    summary = `ইনভেন্টরি থেকে ${sa.quantity} একক (${sa.materialId}) Damage হিসেবে কমানো হবে।`;
+    targetTab = "inventory";
+  }
+
+  if (targetTab) {
+    uiDirective = {
+      targetTab,
+      expandProjectId: sa.projectId || screenContext?.selectedProjectId || null,
+      bannerText: `অনুমোদন প্রয়োজন: ${summary}`,
+    };
+  }
+
+  return {
+    id: sensitiveCall.id || `CONF-${Date.now()}`,
+    name: sensitiveCall.name,
+    args: sa,
+    summary,
+    targetTab,
+    uiDirective,
+  };
 }
 
 function executeVoiceToolCalls(
@@ -1758,12 +3061,19 @@ function executeVoiceToolCalls(
     activeTab: string;
     uploadedImageUrl?: string;
     today: string;
+    source?: "Voice" | "ControlCenter";
+    promptText?: string;
+    screenContext?: ScreenContextPayload;
   }
 ) {
-  const { db, authUser, activeTab, uploadedImageUrl = "", today } = ctx;
+  const { db, authUser, activeTab, uploadedImageUrl = "", today, source = "Voice", promptText = "", screenContext } = ctx;
   const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(authUser.role);
+  const canManageProjectsOrHr = ["Owner", "Manager"].includes(authUser.role);
+  const canUpdateFloor = ["Owner", "Manager", "Project Supervisor"].includes(authUser.role);
   let activeTabTarget: string | null = null;
   let pdfExportRequest: { section: string; title?: string; summaryNote?: string } | null = null;
+  let uiDirective: any = null;
+  const executionSteps: Array<{ id: string; label: string; status: "pending" | "active" | "done" | "awaiting_confirm" | "error" }> = [];
   let dbUpdated = false;
   const actionsExecuted: string[] = [];
   const toolResponses: any[] = [];
@@ -1774,8 +3084,422 @@ function executeVoiceToolCalls(
 
     if (call.name === "navigate_admin_tab") {
       activeTabTarget = String(args.tab || "overview");
+      uiDirective = {
+        ...(uiDirective || {}),
+        targetTab: activeTabTarget,
+        bannerText: `স্ক্রিন পরিবর্তন করা হয়েছে: ${activeTabTarget}`,
+      };
+      executionSteps.push({ id: `step-nav-${Date.now()}`, label: `${activeTabTarget} স্ক্রিনে প্রবেশ করা হয়েছে`, status: "done" });
       actionsExecuted.push(`Switched screen to ${activeTabTarget}`);
       resultObj = { ok: true, activeTab: activeTabTarget };
+    } else if (call.name === "prepare_floor_update") {
+      if (!canUpdateFloor) {
+        executionSteps.push({ id: "step-perm", label: "ফ্লোর সম্পাদনার অনুমতি নেই", status: "error" });
+        resultObj = { ok: false, error: "Permission denied: Owner, Manager, or Supervisor required." };
+      } else {
+        const targetProjId = String(args.projectId || screenContext?.selectedProjectId || db.projects?.[0]?.id || "");
+        const proj = (db.projects || []).find((p: any) => p.id.toLowerCase() === targetProjId.toLowerCase());
+        if (!proj) {
+          executionSteps.push({ id: "step-find", label: "প্রজেক্ট খুঁজে পাওয়া যায়নি", status: "error" });
+          resultObj = { ok: false, error: `Project ${targetProjId || "(unspecified)"} not found.` };
+        } else {
+          const floorNumber = Number(args.floorNum || args.floorNumber || screenContext?.selectedFloorNum || 1);
+          const fl = (proj.floors || []).find((f: any) => Number(f.floorNum) === floorNumber);
+          if (!fl) {
+            executionSteps.push({ id: "step-fl", label: `${proj.id}-এ Floor ${floorNumber} পাওয়া যায়নি`, status: "error" });
+            resultObj = { ok: false, error: `Floor ${floorNumber} not found in ${proj.id}.` };
+          } else {
+            const reqArea = args.completedArea !== undefined ? Math.max(0, Number(args.completedArea) || 0) : Number(fl.completedArea || 0);
+            if (reqArea > Number(fl.area || 0)) {
+              executionSteps.push({ id: "step-val", label: `ত্রুটি: ${reqArea} sq ft মোট ফ্লোর (${fl.area} sq ft)-এর বেশি`, status: "error" });
+              resultObj = { ok: false, error: `completedArea (${reqArea}) exceeds floor total area (${fl.area} sq ft).` };
+            } else {
+              const draft = {
+                projectId: proj.id,
+                floorNum: fl.floorNum,
+                completedArea: reqArea,
+                tilesStatus: args.tilesStatus ? String(args.tilesStatus) : fl.tilesStatus || "Pending",
+                marbleStatus: args.marbleStatus ? String(args.marbleStatus) : fl.marbleStatus || "Pending",
+                graniteStatus: args.graniteStatus ? String(args.graniteStatus) : fl.graniteStatus || "Pending",
+                qualityStatus: args.qualityStatus ? String(args.qualityStatus) : fl.qualityStatus || "Pending",
+                notes: args.notes !== undefined ? String(args.notes) : fl.notes || "",
+              };
+
+              executionSteps.push(
+                { id: "s1", label: `প্রজেক্ট শনাক্ত: ${proj.id} (${proj.name})`, status: "done" },
+                { id: "s2", label: `Floor ${fl.floorNum} ওপেন ও হাইলাইট`, status: "done" },
+                { id: "s3", label: `ফর্ম প্রস্তুত (Marble: ${draft.marbleStatus}, Tiles: ${draft.tilesStatus}, ${draft.completedArea} sq ft)`, status: "done" }
+              );
+
+              if (args.autoSave === true) {
+                fl.completedArea = draft.completedArea;
+                fl.tilesStatus = draft.tilesStatus;
+                fl.marbleStatus = draft.marbleStatus;
+                fl.graniteStatus = draft.graniteStatus;
+                fl.qualityStatus = draft.qualityStatus;
+                fl.notes = draft.notes;
+                fl.updatedBy = authUser.name;
+                fl.updatedAt = today;
+                dbUpdated = true;
+                activeTabTarget = "projects";
+                uiDirective = {
+                  targetTab: "projects",
+                  expandProjectId: proj.id,
+                  focusEntityId: `${proj.id}:F${fl.floorNum}`,
+                  bannerText: `${proj.id} Floor ${fl.floorNum} আপডেট সংরক্ষিত ও সিঙ্ক সম্পন্ন হয়েছে!`,
+                };
+                executionSteps.push({ id: "s4", label: "ডেটাবেস সংরক্ষণ ও রিয়েল-টাইম সিঙ্ক সম্পন্ন", status: "done" });
+                actionsExecuted.push(`Updated ${proj.id} Floor ${fl.floorNum}`);
+                resultObj = { ok: true, saved: true, floor: fl };
+              } else {
+                activeTabTarget = "projects";
+                uiDirective = {
+                  targetTab: "projects",
+                  expandProjectId: proj.id,
+                  openFloorEditor: draft,
+                  focusEntityId: `${proj.id}:F${fl.floorNum}`,
+                  bannerText: `AI দ্বারা ${proj.id} · Floor ${fl.floorNum} ফর্ম প্রস্তুত করা হয়েছে — যাচাই করে সেভ করুন`,
+                };
+                executionSteps.push({ id: "s4", label: "ফর্মে যাচাই ও সেভের অপেক্ষায়", status: "awaiting_confirm" });
+                actionsExecuted.push(`Opened & prepared ${proj.id} Floor ${fl.floorNum} editor`);
+                resultObj = { ok: true, saved: false, preparedDraft: draft, floorTotalArea: fl.area };
+              }
+            }
+          }
+        }
+      }
+    } else if (call.name === "search_and_focus_module") {
+      const mod = String(args.module || "projects");
+      const q = String(args.query || "").trim();
+      const ql = q.toLowerCase();
+      let matchesCount = 0;
+      let firstId = String(args.projectId || "");
+
+      if (mod === "projects") {
+        const m = (db.projects || []).filter((p: any) => !ql || p.id.toLowerCase().includes(ql) || p.name.toLowerCase().includes(ql) || p.clientName.toLowerCase().includes(ql));
+        matchesCount = m.length;
+        if (!firstId && m[0]) firstId = m[0].id;
+      } else if (mod === "employees") {
+        const m = (db.employees || []).filter((e: any) => !ql || e.name.toLowerCase().includes(ql) || e.id.toLowerCase().includes(ql) || e.designation.toLowerCase().includes(ql));
+        matchesCount = m.length;
+        if (m[0]) firstId = m[0].id;
+      } else if (mod === "inventory") {
+        const m = (db.materials || []).filter((m: any) => !ql || m.name.toLowerCase().includes(ql) || m.id.toLowerCase().includes(ql));
+        matchesCount = m.length;
+        if (m[0]) firstId = m[0].id;
+      } else if (mod === "tasks") {
+        const m = (db.tasks || []).filter((t: any) => !ql || t.title.toLowerCase().includes(ql) || t.projectId.toLowerCase().includes(ql));
+        matchesCount = m.length;
+        if (m[0]) firstId = m[0].id;
+      } else if (mod === "documents") {
+        const m = (db.documents || []).filter((d: any) => !d.archived && (!ql || d.title.toLowerCase().includes(ql) || String(d.entityId || "").toLowerCase().includes(ql)));
+        matchesCount = m.length;
+        if (m[0]) firstId = m[0].id;
+      }
+
+      activeTabTarget = mod;
+      uiDirective = {
+        targetTab: mod,
+        searchQuery: q,
+        expandProjectId: mod === "projects" && firstId ? firstId : undefined,
+        focusEntityId: firstId || undefined,
+        bannerText: q ? `"${q}" অনুযায়ী ${matchesCount}টি রেকর্ড পাওয়া গেছে` : `${mod} মডিউল খোলা হয়েছে`,
+      };
+      executionSteps.push(
+        { id: "sf1", label: `${mod} মডিউল খোলা হয়েছে`, status: "done" },
+        { id: "sf2", label: `ফিল্টার প্রয়োগ: "${q || "All"}" (${matchesCount}টি)`, status: "done" }
+      );
+      actionsExecuted.push(`Focused ${mod} (${q || "all"})`);
+      resultObj = { ok: true, module: mod, query: q, matchesCount, focusEntityId: firstId };
+    } else if (call.name === "prepare_form_entry") {
+      const mod = (["tasks", "reports", "inventory"].includes(String(args.module)) ? String(args.module) : "tasks") as "tasks" | "reports" | "inventory";
+      activeTabTarget = mod;
+      const fields = {
+        projectId: args.projectId || screenContext?.selectedProjectId || db.projects?.[0]?.id || "PRJ-001",
+        floorNum: args.floorNum || screenContext?.selectedFloorNum || 1,
+        title: args.title || "",
+        description: args.description || "",
+        priority: args.priority || "High",
+        completedSqFt: args.completedSqFt,
+        workersCount: args.workersCount,
+        progressNotes: args.progressNotes || "",
+        materialId: args.materialId || db.materials?.[0]?.id || "",
+        quantity: args.quantity,
+      };
+      uiDirective = {
+        targetTab: mod,
+        prefillForm: { module: mod, fields },
+        bannerText: `${mod} ফর্মটি AI দ্বারা প্রস্তুত করা হয়েছে — যাচাই করে সাবমিট করুন`,
+      };
+      executionSteps.push(
+        { id: "pf1", label: `${mod} ফর্ম স্ক্রিনে খোলা হয়েছে`, status: "done" },
+        { id: "pf2", label: "তথ্য ফর্মে পূরণ করা হয়েছে (জমা দেওয়ার অপেক্ষায়)", status: "awaiting_confirm" }
+      );
+      actionsExecuted.push(`Prepared ${mod} entry form`);
+      resultObj = { ok: true, module: mod, fields };
+    } else if (call.name === "create_project") {
+      if (!canManageProjectsOrHr) {
+        resultObj = { ok: false, error: "Permission denied: Owner or Manager required." };
+      } else {
+        const floorsCount = Math.max(1, Math.min(40, Math.floor(Number(args.floorsCount) || 1)));
+        const contractedArea = Math.max(100, Number(args.contractedArea) || floorsCount * 2000);
+        const perFloorArea = Math.round(contractedArea / floorsCount);
+        const newPrj = {
+          id: `PRJ-${String((db.projects?.length || 0) + 1).padStart(3, "0")}`,
+          name: String(args.name || "New Flooring Project"),
+          clientName: String(args.clientName || "Client"),
+          clientPhone: String(args.clientPhone || OWNER_PHONE_DEFAULT),
+          address: String(args.address || "Faridpur, Bangladesh"),
+          contractAmount: roundMoney(args.contractAmount || contractedArea * 220),
+          contractedArea,
+          floorsCount,
+          startDate: today,
+          expectedEndDate: today,
+          manager: authUser.name,
+          supervisor: authUser.name,
+          status: "In Progress",
+          floors: Array.from({ length: floorsCount }, (_, i) => ({
+            floorNum: i + 1,
+            floorName: `Floor ${i + 1}`,
+            area: perFloorArea,
+            completedArea: 0,
+            tilesStatus: "Pending",
+            marbleStatus: "Pending",
+            graniteStatus: "Pending",
+            qualityStatus: "Pending",
+            notes: "",
+            updatedBy: authUser.name,
+            updatedAt: today,
+          })),
+        };
+        db.projects = [newPrj, ...(db.projects || [])];
+        db.documents = [
+          {
+            id: `DOC-${String((db.documents?.length || 0) + 1).padStart(3, "0")}`,
+            projectId: newPrj.id,
+            entityId: newPrj.id,
+            folderType: "Project",
+            title: `${newPrj.name} — Project Master Folder & Blueprint`,
+            type: "Project Folder",
+            uploadDate: today,
+            size: "Folder",
+            tags: ["project-folder", newPrj.id.toLowerCase()],
+            version: 1,
+            archived: false,
+            uploadedBy: authUser.name,
+            storageFile: "",
+          },
+          ...(db.documents || []),
+        ];
+        dbUpdated = true;
+        activeTabTarget = "projects";
+        actionsExecuted.push(`Created project ${newPrj.id} + folder`);
+        resultObj = { ok: true, project: newPrj };
+      }
+    } else if (call.name === "create_employee") {
+      if (!canManageProjectsOrHr) {
+        resultObj = { ok: false, error: "Permission denied: Owner or Manager required." };
+      } else {
+        const newEmp = {
+          id: `EMP-${101 + (db.employees?.length || 0)}`,
+          name: String(args.name || "Staff Member"),
+          phone: String(args.phone || OWNER_PHONE_DEFAULT),
+          address: "Faridpur",
+          designation: String(args.designation || "Tiles Mason"),
+          department: String(args.department || "Finishing & Tiling"),
+          category: "Skilled Tile Worker",
+          joiningDate: today,
+          salaryType: args.salaryType === "Daily" ? "Daily" : "Monthly",
+          salaryAmount: Math.max(0, Number(args.salaryAmount) || 900),
+          shift: "Day (8 AM - 5 PM)",
+          overtimeHours: 0,
+          performanceScore: 90,
+          assignedProject: String(args.assignedProject || db.projects?.[0]?.id || "PRJ-001"),
+          status: "Active",
+        };
+        db.employees = [newEmp, ...(db.employees || [])];
+        dbUpdated = true;
+        activeTabTarget = "employees";
+        actionsExecuted.push(`Added employee ${newEmp.id}`);
+        resultObj = { ok: true, employee: newEmp };
+      }
+    } else if (call.name === "create_task") {
+      const newTask = {
+        id: `TSK-${String((db.tasks?.length || 0) + 1).padStart(3, "0")}`,
+        title: String(args.title || "Site Task"),
+        description: String(args.notes || ""),
+        projectId: String(args.projectId || db.projects?.[0]?.id || "PRJ-001"),
+        floorNum: 1,
+        assignedToId: "EMP-101",
+        assignedToName: String(args.assignee || authUser.name),
+        priority: ["Low", "Medium", "High", "Urgent"].includes(String(args.priority)) ? String(args.priority) : "Medium",
+        dueDate: String(args.dueDate || today),
+        status: "Todo",
+        createdBy: authUser.name,
+        createdAt: today,
+      };
+      db.tasks = [newTask, ...(db.tasks || [])];
+      dbUpdated = true;
+      activeTabTarget = "tasks";
+      actionsExecuted.push(`Created task ${newTask.id}`);
+      resultObj = { ok: true, task: newTask };
+    } else if (call.name === "update_task_status") {
+      const t = (db.tasks || []).find((x: any) => x.id.toLowerCase() === String(args.taskId || "").toLowerCase());
+      if (!t) {
+        resultObj = { ok: false, error: "Task not found" };
+      } else {
+        t.status = ["Todo", "In Progress", "Review", "Done"].includes(String(args.status)) ? String(args.status) : "Done";
+        dbUpdated = true;
+        activeTabTarget = "tasks";
+        actionsExecuted.push(`Updated task ${t.id} to ${t.status}`);
+        resultObj = { ok: true, task: t };
+      }
+    } else if (call.name === "manage_inventory") {
+      const mat = (db.materials || []).find((m: any) => m.id.toLowerCase() === String(args.materialId || "").toLowerCase());
+      const qty = Math.max(0.01, Number(args.quantity) || 0);
+      if (!mat) {
+        resultObj = { ok: false, error: "Material ID not found" };
+      } else {
+        const rawType = String(args.type || "Stock In");
+        const moveType = rawType === "Project Allocation" ? "Allocation" : rawType;
+        const isDeduction = moveType !== "Stock In";
+        if (isDeduction && Number(mat.stockQty) < qty) {
+          resultObj = { ok: false, error: `Insufficient stock: ${mat.stockQty} ${mat.unit} available.` };
+        } else {
+          mat.stockQty = isDeduction ? Math.max(0, Number(mat.stockQty) - qty) : Number(mat.stockQty) + qty;
+          const mv = {
+            id: `MOV-${String((db.inventoryMovements?.length || 0) + 1).padStart(3, "0")}`,
+            date: today,
+            materialId: mat.id,
+            materialName: mat.name,
+            type: moveType,
+            qty,
+            projectId: String(args.projectId || ""),
+            supplierId: "",
+            note: String(args.notes || `${moveType} via AI Agent`),
+            recordedBy: authUser.name,
+          };
+          db.inventoryMovements = [mv, ...(db.inventoryMovements || [])];
+          dbUpdated = true;
+          activeTabTarget = "inventory";
+          actionsExecuted.push(`${moveType} ${qty} ${mat.unit} (${mat.name})`);
+          resultObj = { ok: true, material: mat, movement: mv };
+        }
+      }
+    } else if (call.name === "create_purchase_order") {
+      if (!canSeeFinance) {
+        resultObj = { ok: false, error: "Permission denied for purchase orders." };
+      } else {
+        const sup = (db.suppliers || []).find((s: any) => s.id === args.supplierId) || db.suppliers?.[0];
+        const qty = Math.max(1, Number(args.quantity) || 1);
+        const unitPrice = roundMoney(args.unitCost);
+        const matchedMat = (db.materials || []).find((m: any) => m.name.toLowerCase().includes(String(args.materialName || "").toLowerCase()));
+        const po = {
+          id: `PO-${String((db.purchaseOrders?.length || 0) + 1).padStart(3, "0")}`,
+          date: today,
+          supplierId: sup?.id || "SUP-001",
+          supplierName: sup?.name || "Primary Supplier",
+          projectId: String(args.projectId || db.projects?.[0]?.id || "PRJ-001"),
+          materialId: matchedMat?.id || "",
+          materialName: String(args.materialName || "Construction Material"),
+          qty,
+          unitPrice,
+          totalAmount: roundMoney(qty * unitPrice),
+          status: "Ordered",
+          expectedDate: today,
+          approvedBy: authUser.role === "Owner" ? authUser.name : "",
+          notes: "Created via AI Agent",
+        };
+        db.purchaseOrders = [po, ...(db.purchaseOrders || [])];
+        dbUpdated = true;
+        activeTabTarget = "procurement";
+        actionsExecuted.push(`Created PO ${po.id}`);
+        resultObj = { ok: true, purchaseOrder: po };
+      }
+    } else if (call.name === "record_quality_inspection") {
+      const leveling = args.levelingPass !== false;
+      const grouting = args.groutingPass !== false;
+      const hollow = args.hollowSoundPass !== false;
+      const checklistItems = [
+        { label: "Laser Level Flatness Check", passed: leveling },
+        { label: "Joint Alignment & Grouting", passed: grouting },
+        { label: "Hollowness Tap Test", passed: hollow },
+      ];
+      const passedCount = checklistItems.filter((c) => c.passed).length;
+      const scorePercent = Math.round((passedCount / checklistItems.length) * 100);
+      const insp = {
+        id: `INS-${String((db.inspections?.length || 0) + 1).padStart(3, "0")}`,
+        date: today,
+        projectId: String(args.projectId || db.projects?.[0]?.id || "PRJ-001"),
+        floorNum: Math.max(1, Number(args.floorNum) || 1),
+        category: String(args.areaChecked || "Tiles"),
+        checklistItems,
+        scorePercent,
+        defectsFound: String(args.defectNotes || (scorePercent === 100 ? "None" : "Minor alignment adjustment needed")),
+        correctiveAction: String(args.correctiveAction || (scorePercent === 100 ? "Approved" : "Re-check after curing")),
+        photoUrl: "",
+        status: scorePercent >= 85 ? "Passed" : "Action Required",
+        inspector: authUser.name,
+        approvedBy: scorePercent >= 85 && ["Owner", "Manager"].includes(authUser.role) ? authUser.name : "",
+      };
+      db.inspections = [insp, ...(db.inspections || [])];
+      dbUpdated = true;
+      activeTabTarget = "quality";
+      actionsExecuted.push(`Recorded QC ${insp.id} (${scorePercent}%)`);
+      resultObj = { ok: true, inspection: insp };
+    } else if (call.name === "search_documents") {
+      const ft = String(args.folderType || "").toLowerCase();
+      const q = String(args.query || "").toLowerCase();
+      const matches = (db.documents || [])
+        .filter((d: any) => !d.archived)
+        .filter((d: any) => !ft || String(d.folderType || "").toLowerCase() === ft)
+        .filter((d: any) => !q || String(d.title || "").toLowerCase().includes(q) || String(d.entityId || "").toLowerCase().includes(q));
+      activeTabTarget = "documents";
+      actionsExecuted.push(`Searched Documents (${matches.length} found)`);
+      resultObj = { ok: true, count: matches.length, documents: matches.slice(0, 10) };
+    } else if (call.name === "create_document_record") {
+      const docRec = {
+        id: `DOC-${String((db.documents?.length || 0) + 1).padStart(3, "0")}`,
+        folderType: String(args.folderType || "Project"),
+        entityId: String(args.entityId || db.projects?.[0]?.id || "GENERAL"),
+        projectId: String(args.entityId || db.projects?.[0]?.id || "GENERAL"),
+        title: String(args.title || "ERP Document"),
+        type: String(args.type || "Site Record"),
+        uploadDate: today,
+        size: "Record",
+        tags: String(args.tags || "erp").split(",").map((s: string) => s.trim()).filter(Boolean),
+        version: 1,
+        archived: false,
+        uploadedBy: authUser.name,
+        storageFile: "",
+      };
+      db.documents = [docRec, ...(db.documents || [])];
+      dbUpdated = true;
+      activeTabTarget = "documents";
+      actionsExecuted.push(`Created document record ${docRec.id}`);
+      resultObj = { ok: true, document: docRec };
+    } else if (call.name === "create_invoice") {
+      if (!canSeeFinance) {
+        resultObj = { ok: false, error: "Permission denied for invoices." };
+      } else {
+        const inv = {
+          id: `INV-${String((db.invoices?.length || 0) + 1).padStart(3, "0")}`,
+          date: today,
+          dueDate: String(args.dueDate || today),
+          projectId: String(args.projectId || db.projects?.[0]?.id || "PRJ-001"),
+          clientName: String(args.clientName || "Client"),
+          title: "Progress Milestone Invoice",
+          amount: roundMoney(args.amount),
+          paidAmount: 0,
+          status: "Unpaid",
+          recordedBy: authUser.name,
+        };
+        db.invoices = [inv, ...(db.invoices || [])];
+        dbUpdated = true;
+        activeTabTarget = "accounts";
+        actionsExecuted.push(`Created invoice ${inv.id} (৳${inv.amount})`);
+        resultObj = { ok: true, invoice: inv };
+      }
     } else if (call.name === "create_daily_report") {
       const newRep = {
         id: `REP-${String((db.dailyReports?.length || 0) + 1)}`,
@@ -1814,7 +3538,7 @@ function executeVoiceToolCalls(
         category: String(args.category || "Floor Tiles Installation"),
         area: areaNum,
         materials: String(args.materials || "Porcelain 600x600"),
-        requirements: "Created via Voice Assistant",
+        requirements: "Created via AI Agent",
         totalAmount: areaNum * rate,
         status: "Pending",
         date: today,
@@ -1834,8 +3558,8 @@ function executeVoiceToolCalls(
           projectId: String(args.projectId || "PRJ-001"),
           type: args.type === "Income" ? "Income" : "Expense",
           category: String(args.category || "General"),
-          description: String(args.description || "Recorded via Voice Agent"),
-          amount: Math.max(0, Number(args.amount) || 0),
+          description: String(args.description || "Recorded via AI Agent"),
+          amount: roundMoney(args.amount),
           method: String(args.method || "Cash"),
           recordedBy: authUser.name,
           status: "Approved",
@@ -1863,22 +3587,45 @@ function executeVoiceToolCalls(
       actionsExecuted.push(`Marked attendance ${att.employeeName}`);
       resultObj = { ok: true, attendance: att };
     } else if (call.name === "update_project_floor") {
-      const proj = (db.projects || []).find((p: any) => p.id.toLowerCase() === String(args.projectId || "").toLowerCase());
-      if (!proj) {
-        resultObj = { ok: false, error: "Project not found" };
+      if (!canUpdateFloor) {
+        executionSteps.push({ id: "fl-perm", label: "ফ্লোর আপডেটের অনুমতি নেই", status: "error" });
+        resultObj = { ok: false, error: "Permission denied: Owner, Manager, or Supervisor required." };
       } else {
-        const fl = (proj.floors || []).find((f: any) => Number(f.floorNum) === Number(args.floorNum));
-        if (fl) {
-          if (args.completedArea !== undefined) fl.completedArea = Number(args.completedArea);
-          if (args.tilesStatus) fl.tilesStatus = String(args.tilesStatus);
-          if (args.marbleStatus) fl.marbleStatus = String(args.marbleStatus);
-          if (args.graniteStatus) fl.graniteStatus = String(args.graniteStatus);
-          dbUpdated = true;
-          activeTabTarget = "projects";
-          actionsExecuted.push(`Updated ${proj.id} Floor ${fl.floorNum}`);
-          resultObj = { ok: true, floor: fl };
+        const targetProjId = String(args.projectId || screenContext?.selectedProjectId || "");
+        const proj = (db.projects || []).find((p: any) => p.id.toLowerCase() === targetProjId.toLowerCase());
+        if (!proj) {
+          executionSteps.push({ id: "fl-nf", label: "প্রজেক্ট খুঁজে পাওয়া যায়নি", status: "error" });
+          resultObj = { ok: false, error: "Project not found" };
         } else {
-          resultObj = { ok: false, error: "Floor not found" };
+          const fl = (proj.floors || []).find((f: any) => Number(f.floorNum) === Number(args.floorNum));
+          if (fl) {
+            if (args.completedArea !== undefined) {
+              const reqArea = Math.max(0, Number(args.completedArea) || 0);
+              fl.completedArea = Math.min(Number(fl.area) || reqArea, reqArea);
+            }
+            if (args.tilesStatus) fl.tilesStatus = String(args.tilesStatus);
+            if (args.marbleStatus) fl.marbleStatus = String(args.marbleStatus);
+            if (args.graniteStatus) fl.graniteStatus = String(args.graniteStatus);
+            fl.updatedBy = authUser.name;
+            fl.updatedAt = today;
+            dbUpdated = true;
+            activeTabTarget = "projects";
+            uiDirective = {
+              targetTab: "projects",
+              expandProjectId: proj.id,
+              focusEntityId: `${proj.id}:F${fl.floorNum}`,
+              bannerText: `${proj.id} Floor ${fl.floorNum} আপডেট সংরক্ষিত হয়েছে`,
+            };
+            executionSteps.push(
+              { id: "u1", label: `${proj.id} শনাক্ত ও খোলা হয়েছে`, status: "done" },
+              { id: "u2", label: `Floor ${fl.floorNum} অগ্রগতি সংরক্ষিত ও সিঙ্ক হয়েছে`, status: "done" }
+            );
+            actionsExecuted.push(`Updated ${proj.id} Floor ${fl.floorNum}`);
+            resultObj = { ok: true, floor: fl };
+          } else {
+            executionSteps.push({ id: "fl-miss", label: "ফ্লোর খুঁজে পাওয়া যায়নি", status: "error" });
+            resultObj = { ok: false, error: "Floor not found" };
+          }
         }
       }
     } else if (call.name === "export_pdf_report") {
@@ -1890,7 +3637,7 @@ function executeVoiceToolCalls(
       actionsExecuted.push(`Opened PDF Export (${pdfExportRequest.section})`);
       resultObj = { ok: true, exportedSection: pdfExportRequest.section };
     } else if (call.name === "add_or_update_catalog_item") {
-      if (!["Owner", "Manager"].includes(authUser.role)) {
+      if (!canManageProjectsOrHr) {
         resultObj = { ok: false, error: "Permission denied for catalog editing." };
       } else {
         const idx = (db.catalog || []).findIndex((c: any) => args.id && c.id === args.id);
@@ -1930,7 +3677,7 @@ function executeVoiceToolCalls(
         resultObj = { ok: true, catalogItem: newItem };
       }
     } else if (call.name === "delete_catalog_item") {
-      if (!["Owner", "Manager"].includes(authUser.role)) {
+      if (!canManageProjectsOrHr) {
         resultObj = { ok: false, error: "Permission denied." };
       } else {
         db.catalog = (db.catalog || []).filter((c: any) => c.id !== String(args.id || ""));
@@ -1940,7 +3687,7 @@ function executeVoiceToolCalls(
         resultObj = { ok: true, deletedId: args.id };
       }
     } else if (call.name === "update_website_content") {
-      if (!["Owner", "Manager"].includes(authUser.role)) {
+      if (!canManageProjectsOrHr) {
         resultObj = { ok: false, error: "Permission denied." };
       } else {
         db.siteContent = {
@@ -1956,7 +3703,7 @@ function executeVoiceToolCalls(
         resultObj = { ok: true, siteContent: db.siteContent };
       }
     } else if (call.name === "add_cover_showcase_slide") {
-      if (!["Owner", "Manager"].includes(authUser.role)) {
+      if (!canManageProjectsOrHr) {
         resultObj = { ok: false, error: "Permission denied." };
       } else {
         const slide = {
@@ -1975,7 +3722,7 @@ function executeVoiceToolCalls(
         resultObj = { ok: true, slide };
       }
     } else if (call.name === "update_service_rate") {
-      if (!["Owner", "Manager"].includes(authUser.role)) {
+      if (!canManageProjectsOrHr) {
         resultObj = { ok: false, error: "Permission denied." };
       } else {
         const idx = (db.rates || []).findIndex((r: any) => r.category.toLowerCase() === String(args.category || "").toLowerCase());
@@ -1998,22 +3745,25 @@ function executeVoiceToolCalls(
     });
   }
 
-  if (dbUpdated) {
-    db.auditLogs = [
-      {
-        id: `AUD-${Date.now()}`,
-        timestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
-        user: authUser.name,
-        role: authUser.role,
-        action: "Voice Agent ERP Action",
-        details: actionsExecuted.join(", "),
-      },
-      ...(db.auditLogs || []).slice(0, 99),
-    ];
-    saveDb(db);
+  if (actionsExecuted.length > 0) {
+    logAiAction(db, authUser, source, promptText || actionsExecuted.join(", "), actionsExecuted, "Completed");
   }
 
-  return { toolResponses, activeTabTarget, pdfExportRequest, dbUpdated, actionsExecuted };
+  if (dbUpdated) {
+    pushAudit(db, authUser, `${source} AI ERP Action`, actionsExecuted.join(", "));
+    saveDb(db, {
+      actor: `${authUser.name} (${source === "Voice" ? "রশিদ আপা ভয়েস" : "AI ওয়ার্কস্পেস"})`,
+      summary: actionsExecuted.join(", ") || "AI ডাটাবেস আপডেট",
+    });
+  } else if (actionsExecuted.length > 0) {
+    saveDb(db, { skipBroadcast: true });
+  }
+
+  if (!uiDirective && activeTabTarget) {
+    uiDirective = { targetTab: activeTabTarget };
+  }
+
+  return { toolResponses, activeTabTarget, pdfExportRequest, dbUpdated, actionsExecuted, uiDirective, executionSteps };
 }
 
 app.post("/api/voice-agent", requireAuth, async (req, res) => {
@@ -2021,7 +3771,7 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
     if (!process.env.GEMINI_API_KEY) {
       return res.status(503).json({ error: "GEMINI_API_KEY কনফিগার করা হয়নি।" });
     }
-    const { message, history = [], activeTab = "overview", uploadedImageUrl = "" } = req.body || {};
+    const { message, history = [], activeTab = "overview", uploadedImageUrl = "", screenContext = null } = req.body || {};
     if (!message || !String(message).trim()) {
       return res.status(400).json({ error: "বার্তা খালি হতে পারবে না।" });
     }
@@ -2029,7 +3779,7 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
     const authUser = (req as any).authUser;
     const db = getDb();
     const today = new Date().toISOString().split("T")[0];
-    const systemInstruction = buildRashidApaSystemInstruction(authUser, db, activeTab, uploadedImageUrl);
+    const systemInstruction = buildRashidApaSystemInstruction(authUser, db, activeTab, uploadedImageUrl, screenContext);
 
     const formattedHistory = (Array.isArray(history) ? history.slice(-8) : []).map((h: any) => ({
       role: h.role === "assistant" ? "model" : "user",
@@ -2045,6 +3795,8 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
     let pdfExportRequest: { section: string; title?: string; summaryNote?: string } | null = null;
     let dbUpdated = false;
     let actionsExecuted: string[] = [];
+    let uiDirective: any = null;
+    let executionSteps: any[] = [];
 
     const firstResp = await generateTextWithFallback({
       contents,
@@ -2056,17 +3808,40 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
     let replyText = firstResp.text || "";
 
     if (functionCalls && functionCalls.length > 0) {
+      const pendingConfirmation = evaluateSensitiveToolCalls(functionCalls, db, screenContext);
+      if (pendingConfirmation) {
+        logAiAction(db, authUser, "Voice", String(message), [pendingConfirmation.summary], "Awaiting Confirmation");
+        saveDb(db, { actor: authUser.name, summary: `অনুমোদন অপেক্ষায়: ${pendingConfirmation.summary}` });
+        return res.json({
+          reply: `রশিদ ভাই, এটি একটি সংবেদনশীল পদক্ষেপ (${pendingConfirmation.summary})। অনুগ্রহ করে স্ক্রিন থেকে অনুমোদন দিন।`,
+          requiresConfirmation: pendingConfirmation,
+          activeTabTarget: pendingConfirmation.targetTab,
+          uiDirective: pendingConfirmation.uiDirective,
+          executionSteps: [
+            { id: "c1", label: "অনুরোধ শনাক্ত হয়েছে", status: "done" },
+            { id: "c2", label: "সংবেদনশীল নিরাপত্তা যাচাই — অনুমোদন অপেক্ষায়", status: "awaiting_confirm" },
+          ],
+          dbUpdated: true,
+          actionsExecuted: [],
+        });
+      }
+
       const exec = executeVoiceToolCalls(functionCalls, {
         db,
         authUser,
         activeTab,
         uploadedImageUrl,
         today,
+        source: "Voice",
+        promptText: String(message),
+        screenContext,
       });
       activeTabTarget = exec.activeTabTarget;
       pdfExportRequest = exec.pdfExportRequest;
       dbUpdated = exec.dbUpdated;
       actionsExecuted = exec.actionsExecuted;
+      uiDirective = exec.uiDirective;
+      executionSteps = exec.executionSteps;
 
       const toolResponseParts = exec.toolResponses.map((tr) => ({
         functionResponse: {
@@ -2096,10 +3871,158 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
       pdfExportRequest,
       dbUpdated,
       actionsExecuted,
+      uiDirective,
+      executionSteps,
     });
   } catch (error: any) {
     console.error("Voice Agent error:", error);
     res.status(500).json({ error: error.message || "ভয়েস এজেন্টে সমস্যা হয়েছে।" });
+  }
+});
+
+app.post("/api/ai-control-center", requireAuth, async (req, res) => {
+  try {
+    const {
+      message = "",
+      history = [],
+      activeTab = "overview",
+      uploadedImageUrl = "",
+      confirmedAction = null,
+      screenContext = null,
+    } = req.body || {};
+
+    const authUser = (req as any).authUser;
+    const db = getDb();
+    const today = new Date().toISOString().split("T")[0];
+
+    // Confirmed action execution works directly via structured tool handler even without additional LLM call
+    if (confirmedAction && confirmedAction.name) {
+      const exec = executeVoiceToolCalls([confirmedAction], {
+        db,
+        authUser,
+        activeTab,
+        uploadedImageUrl,
+        today,
+        source: "ControlCenter",
+        promptText: `Confirmed: ${confirmedAction.name}`,
+        screenContext,
+      });
+      const failedResp = exec.toolResponses.find((tr) => tr?.response?.ok === false)?.response;
+      if (failedResp) {
+        const errMsg = String(failedResp.error || "অনুমোদিত অ্যাকশন সম্পন্ন করা যায়নি।");
+        const isPermError = /permission denied/i.test(errMsg);
+        return res.status(isPermError ? 403 : 400).json({
+          error: errMsg,
+          executionSteps: exec.executionSteps,
+          dbUpdated: false,
+          actionsExecuted: [],
+        });
+      }
+      return res.json({
+        reply: exec.actionsExecuted.length > 0
+          ? `অনুমোদিত অ্যাকশন সম্পন্ন হয়েছে: ${exec.actionsExecuted.join(", ")}`
+          : "অ্যাকশনটি প্রসেস করা হয়েছে।",
+        activeTabTarget: exec.activeTabTarget,
+        pdfExportRequest: exec.pdfExportRequest,
+        dbUpdated: exec.dbUpdated,
+        actionsExecuted: exec.actionsExecuted,
+        uiDirective: exec.uiDirective,
+        executionSteps: exec.executionSteps,
+      });
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({ error: "GEMINI_API_KEY কনফিগার করা হয়নি।" });
+    }
+
+    if (!String(message).trim()) {
+      return res.status(400).json({ error: "কমান্ড বা প্রশ্ন লিখুন।" });
+    }
+
+    const systemInstruction = buildRashidApaSystemInstruction(authUser, db, activeTab, uploadedImageUrl, screenContext);
+    const formattedHistory = (Array.isArray(history) ? history.slice(-8) : []).map((h: any) => ({
+      role: h.role === "assistant" ? "model" : "user",
+      parts: [{ text: String(h.text || "") }],
+    }));
+    const contents: any[] = [
+      ...formattedHistory,
+      { role: "user", parts: [{ text: String(message) }] },
+    ];
+
+    const firstResp = await generateTextWithFallback({
+      contents,
+      systemInstruction,
+      tools: [{ functionDeclarations: voiceAgentTools }],
+    });
+
+    const functionCalls = firstResp.functionCalls;
+    let replyText = firstResp.text || "";
+
+    if (functionCalls && functionCalls.length > 0) {
+      const pendingConfirmation = evaluateSensitiveToolCalls(functionCalls, db, screenContext);
+      if (pendingConfirmation) {
+        logAiAction(db, authUser, "ControlCenter", String(message), [pendingConfirmation.summary], "Awaiting Confirmation");
+        saveDb(db, { actor: authUser.name, summary: `অনুমোদন অপেক্ষায়: ${pendingConfirmation.summary}` });
+        return res.json({
+          reply: `রশিদ ভাই, এটি একটি গুরুত্বপূর্ণ সিদ্ধান্ত (${pendingConfirmation.summary})। অনুমোদন দিলে আমি এখনই এটি সম্পন্ন করবো।`,
+          requiresConfirmation: pendingConfirmation,
+          activeTabTarget: pendingConfirmation.targetTab,
+          uiDirective: pendingConfirmation.uiDirective,
+          executionSteps: [
+            { id: "c1", label: "অ্যাকশন যাচাই সম্পন্ন", status: "done" },
+            { id: "c2", label: "নিরাপত্তা অনুমোদনের অপেক্ষায়", status: "awaiting_confirm" },
+          ],
+          dbUpdated: true,
+        });
+      }
+
+      const exec = executeVoiceToolCalls(functionCalls, {
+        db,
+        authUser,
+        activeTab,
+        uploadedImageUrl,
+        today,
+        source: "ControlCenter",
+        promptText: String(message),
+        screenContext,
+      });
+
+      const toolResponseParts = exec.toolResponses.map((tr) => ({
+        functionResponse: {
+          id: tr.id,
+          name: tr.name,
+          response: tr.response,
+        },
+      }));
+      const prevContent = firstResp.candidates?.[0]?.content;
+      if (prevContent) {
+        const secondResp = await generateTextWithFallback({
+          contents: [...contents, prevContent, { role: "user", parts: toolResponseParts }],
+          systemInstruction,
+        });
+        replyText = secondResp.text || replyText || "জি রশিদ ভাই, কাজটি সম্পন্ন হয়েছে।";
+      }
+
+      return res.json({
+        reply: replyText,
+        activeTabTarget: exec.activeTabTarget,
+        pdfExportRequest: exec.pdfExportRequest,
+        dbUpdated: exec.dbUpdated,
+        actionsExecuted: exec.actionsExecuted,
+        uiDirective: exec.uiDirective,
+        executionSteps: exec.executionSteps,
+      });
+    }
+
+    res.json({
+      reply: replyText || "জি রশিদ ভাই, আপনার নির্দেশের জন্য প্রস্তুত আছি।",
+      dbUpdated: false,
+      actionsExecuted: [],
+      executionSteps: [],
+    });
+  } catch (error: any) {
+    console.error("AI Control Center error:", error);
+    res.status(500).json({ error: error.message || "AI কন্ট্রোল সেন্টারে সমস্যা হয়েছে।" });
   }
 });
 
@@ -2223,12 +4146,89 @@ async function startServer() {
   }
 
   const server = http.createServer(app);
-  const liveWss = new WebSocketServer({ server, path: "/api/live-voice" });
+  const liveWss = new WebSocketServer({ noServer: true });
+  const erpSyncWss = new WebSocketServer({ noServer: true });
+
+  server.on("upgrade", (req, socket, head) => {
+    try {
+      const pathname = new URL(req.url || "/", "http://localhost").pathname;
+      if (pathname === "/api/live-voice") {
+        liveWss.handleUpgrade(req, socket, head, (ws) => {
+          liveWss.emit("connection", ws, req);
+        });
+      } else if (pathname === "/api/erp-sync") {
+        erpSyncWss.handleUpgrade(req, socket, head, (ws) => {
+          erpSyncWss.emit("connection", ws, req);
+        });
+      } else {
+        socket.destroy();
+      }
+    } catch {
+      socket.destroy();
+    }
+  });
+
+  // Real-Time Multi-Session ERP Synchronization Channel
+  erpSyncWss.on("connection", (ws: WebSocket, req) => {
+    const reqUrl = new URL(req.url || "/", "http://localhost");
+    const token = reqUrl.searchParams.get("token") || "";
+    const db = getDb();
+    const payload = verifySessionToken(token, getSecret(db));
+    const authUser = payload ? db.users.find((u: any) => u.id === payload.uid && u.active !== false) : null;
+
+    if (!authUser) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "error", error: "Unauthorized" }));
+      }
+      ws.close(4001, "Unauthorized");
+      return;
+    }
+
+    const clientMeta: SyncClientMeta = {
+      ws,
+      uid: authUser.id,
+      name: authUser.name,
+      role: authUser.role,
+    };
+    erpSyncClients.add(clientMeta);
+
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(
+        JSON.stringify({
+          type: "sync:hello",
+          version: erpDbVersion,
+          onlineCount: erpSyncClients.size,
+          user: { uid: authUser.id, role: authUser.role },
+        })
+      );
+    }
+    broadcastSyncEvent({ type: "sync:presence", onlineCount: erpSyncClients.size });
+
+    ws.on("message", (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === "ping" && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "pong", version: erpDbVersion, onlineCount: erpSyncClients.size }));
+        }
+      } catch {
+        // ignore malformed frame
+      }
+    });
+
+    const cleanupSync = () => {
+      erpSyncClients.delete(clientMeta);
+      broadcastSyncEvent({ type: "sync:presence", onlineCount: erpSyncClients.size });
+    };
+    ws.on("close", cleanupSync);
+    ws.on("error", cleanupSync);
+  });
 
   liveWss.on("connection", async (clientWs: WebSocket, req) => {
     const reqUrl = new URL(req.url || "/", "http://localhost");
     const token = reqUrl.searchParams.get("token") || "";
     const initTab = reqUrl.searchParams.get("activeTab") || "overview";
+    const initProj = reqUrl.searchParams.get("selectedProjectId") || "";
+    const initFloor = Number(reqUrl.searchParams.get("selectedFloorNum")) || undefined;
     const initImage = reqUrl.searchParams.get("uploadedImageUrl") || "";
 
     const db = getDb();
@@ -2251,7 +4251,19 @@ async function startServer() {
       return;
     }
 
-    const sessionState = { activeTab: initTab, uploadedImageUrl: initImage };
+    const sessionState: {
+      activeTab: string;
+      uploadedImageUrl: string;
+      screenContext: ScreenContextPayload;
+    } = {
+      activeTab: initTab,
+      uploadedImageUrl: initImage,
+      screenContext: {
+        activeTab: initTab,
+        selectedProjectId: initProj || undefined,
+        selectedFloorNum: initFloor,
+      },
+    };
     let liveSession: any = null;
     let isClosing = false;
 
@@ -2278,7 +4290,8 @@ async function startServer() {
             authUser,
             db,
             sessionState.activeTab,
-            sessionState.uploadedImageUrl
+            sessionState.uploadedImageUrl,
+            sessionState.screenContext
           ),
         },
         callbacks: {
@@ -2309,6 +4322,38 @@ async function startServer() {
             if (message.toolCall?.functionCalls && message.toolCall.functionCalls.length > 0) {
               try {
                 const freshDb = getDb();
+                const pendingConfirmation = evaluateSensitiveToolCalls(
+                  message.toolCall.functionCalls,
+                  freshDb,
+                  sessionState.screenContext
+                );
+                if (pendingConfirmation) {
+                  logAiAction(freshDb, authUser, "Voice", `Live Voice Confirmation: ${pendingConfirmation.name}`, [pendingConfirmation.summary], "Awaiting Confirmation");
+                  saveDb(freshDb, { actor: authUser.name, summary: `অনুমোদন অপেক্ষায়: ${pendingConfirmation.summary}` });
+
+                  liveSession?.sendToolResponse({
+                    functionResponses: message.toolCall.functionCalls.map((fc: any) => ({
+                      id: fc.id,
+                      name: fc.name,
+                      response: { ok: false, awaitingConfirmation: true, message: "Sensitive action requires screen confirmation tap." },
+                    })),
+                  });
+
+                  sendSafe({
+                    uiAction: {
+                      dbUpdated: true,
+                      activeTabTarget: pendingConfirmation.targetTab,
+                      uiDirective: pendingConfirmation.uiDirective,
+                      requiresConfirmation: pendingConfirmation,
+                      executionSteps: [
+                        { id: "lc1", label: "অ্যাকশন শনাক্ত হয়েছে", status: "done" },
+                        { id: "lc2", label: "স্ক্রিন অনুমোদনের অপেক্ষায়", status: "awaiting_confirm" },
+                      ],
+                    },
+                  });
+                  return;
+                }
+
                 const today = new Date().toISOString().split("T")[0];
                 const exec = executeVoiceToolCalls(message.toolCall.functionCalls, {
                   db: freshDb,
@@ -2316,6 +4361,8 @@ async function startServer() {
                   activeTab: sessionState.activeTab,
                   uploadedImageUrl: sessionState.uploadedImageUrl,
                   today,
+                  source: "Voice",
+                  screenContext: sessionState.screenContext,
                 });
 
                 if (exec.dbUpdated) {
@@ -2332,6 +4379,8 @@ async function startServer() {
                     activeTabTarget: exec.activeTabTarget,
                     pdfExportRequest: exec.pdfExportRequest,
                     actionsExecuted: exec.actionsExecuted,
+                    uiDirective: exec.uiDirective,
+                    executionSteps: exec.executionSteps,
                   },
                 });
               } catch (toolErr) {
@@ -2376,6 +4425,13 @@ async function startServer() {
         } else if (msg.contextUpdate) {
           if (msg.contextUpdate.activeTab) {
             sessionState.activeTab = String(msg.contextUpdate.activeTab);
+            sessionState.screenContext.activeTab = sessionState.activeTab;
+          }
+          if (msg.contextUpdate.selectedProjectId !== undefined) {
+            sessionState.screenContext.selectedProjectId = msg.contextUpdate.selectedProjectId ? String(msg.contextUpdate.selectedProjectId) : undefined;
+          }
+          if (msg.contextUpdate.selectedFloorNum !== undefined) {
+            sessionState.screenContext.selectedFloorNum = msg.contextUpdate.selectedFloorNum ? Number(msg.contextUpdate.selectedFloorNum) : undefined;
           }
           if (msg.contextUpdate.uploadedImageUrl !== undefined) {
             sessionState.uploadedImageUrl = String(msg.contextUpdate.uploadedImageUrl || "");
@@ -2386,7 +4442,8 @@ async function startServer() {
                 authUser,
                 getDb(),
                 sessionState.activeTab,
-                sessionState.uploadedImageUrl
+                sessionState.uploadedImageUrl,
+                sessionState.screenContext
               ),
             });
           } catch {

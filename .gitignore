@@ -7,3 +7,5 @@ coverage/
 .env*
 !.env.example
 database.json
+private_docs/
+uploads/

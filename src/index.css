@@ -33,6 +33,18 @@
   backdrop-filter: blur(10px);
 }
 
+/* Android-First Navy + Midnight + Gold Glassmorphism ERP Card */
+.erp-glass-card {
+  background: linear-gradient(155deg, rgba(18, 27, 48, 0.9) 0%, rgba(11, 18, 36, 0.94) 100%);
+  border: 1px solid rgba(214, 174, 85, 0.2);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(4, 8, 18, 0.45);
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
 /* Smooth Ken Burns motion for Cover Video Reel */
 @keyframes kenBurnsVideo {
   0% {
