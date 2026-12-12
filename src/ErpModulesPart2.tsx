@@ -1455,7 +1455,7 @@ export function AiControlCenterPanel({
           onClick={onActivateVoice}
           className="min-h-[44px] px-4 py-2 bg-gradient-to-r from-[#0F3556] to-[#124B64] border border-sky-400/50 text-white text-xs font-bold rounded-xl"
         >
-          রশিদ আপা লাইভ ভয়েস চালু করুন
+          নারগিস লাইভ ভয়েস চালু করুন
         </button>
       </div>
 

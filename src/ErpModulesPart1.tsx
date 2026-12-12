@@ -24,6 +24,7 @@ import {
   ArrowRight,
   ListChecks,
   Wallet,
+  Send,
 } from "lucide-react";
 import type { ScreenContext, UiDirective } from "./workspaceTypes";
 
@@ -76,6 +77,8 @@ export function DashboardOverviewPanel({
   const [insightsText, setInsightsText] = useState<string>("");
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [insightsError, setInsightsError] = useState("");
+  const [dispatchingAlerts, setDispatchingAlerts] = useState(false);
+  const [dispatchAlertsMsg, setDispatchAlertsMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const today = getTodayStr();
   const projects = adminDb.projects || [];
@@ -139,6 +142,57 @@ export function DashboardOverviewPanel({
       setInsightsError("নেটওয়ার্ক ত্রুটির কারণে AI ইনসাইটস লোড হয়নি।");
     } finally {
       setInsightsLoading(false);
+    }
+  };
+
+  const handleDispatchPriorityAlerts = async () => {
+    setDispatchingAlerts(true);
+    setDispatchAlertsMsg(null);
+    try {
+      const summaryItems: string[] = [];
+      lowStockItems.forEach((m: any) => {
+        summaryItems.push(`স্টক সংকট: ${m.name} (${m.stockQty} ${m.unit}, ন্যূনতম সীমা: ${m.minStockThreshold})`);
+      });
+      overdueTasks.forEach((t: any) => {
+        summaryItems.push(`সময় অতিক্রান্ত টাস্ক: ${t.title} (প্রজেক্ট: ${t.projectId}, ডেট: ${t.dueDate})`);
+      });
+      const note = summaryItems.length > 0 
+        ? summaryItems.join(" | ") 
+        : "সকল প্রজেক্ট ও ইনভেন্টরি স্বাভাবিক অবস্থায় রয়েছে।";
+
+      const res = await fetch("/api/dispatch/telegram-email", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({
+          section: "priority_alerts",
+          title: "অগ্রাধিকার সতর্কতা (Priority Alerts Report)",
+          summaryNote: note,
+          channel: "both"
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDispatchAlertsMsg({
+          type: "error",
+          text: data.error || "অ্যালার্ট পাঠাতে সমস্যা হয়েছে।"
+        });
+      } else {
+        setDispatchAlertsMsg({
+          type: "success",
+          text: `সফলভাবে টেলিগ্রাম ও ইমেইলে (${data.dispatch?.recipientEmail || "rdiswk3@gmail.com"}) সতর্কতাগুলো পাঠানো হয়েছে!`
+        });
+        setTimeout(() => setDispatchAlertsMsg(null), 6000);
+      }
+    } catch {
+      setDispatchAlertsMsg({
+        type: "error",
+        text: "নেটওয়ার্ক ত্রুটি, অনুগ্রহ করে আবার চেষ্টা করুন।"
+      });
+    } finally {
+      setDispatchingAlerts(false);
     }
   };
 
@@ -238,16 +292,100 @@ export function DashboardOverviewPanel({
         </button>
       </div>
 
+      {/* Marketplace, Commission & Referral Quick Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+        <button
+          type="button"
+          onClick={() => onNavigateTab("mp_technicians")}
+          className="text-left erp-glass-card rounded-2xl p-4 hover:border-[#D6AE55]/55 transition-colors flex items-center justify-between gap-3"
+        >
+          <div>
+            <div className="text-[11px] text-[#A7B2C7]">ভেরিফায়েড মিস্ত্রি নেটওয়ার্ক</div>
+            <div className="text-lg font-bold text-white font-mono-tabular mt-0.5">
+              {(adminDb.technicians || []).filter((t: any) => t.verificationStatus === "Approved").length} ভেরিফায়েড
+            </div>
+            <div className="text-[11px] text-amber-300 mt-0.5">
+              যাচাই অপেক্ষায়: {(adminDb.technicians || []).filter((t: any) => t.verificationStatus === "Pending Verification").length} জন
+            </div>
+          </div>
+          <ShieldCheck className="w-5 h-5 text-[#D6AE55] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("mp_bookings")}
+          className="text-left erp-glass-card rounded-2xl p-4 hover:border-[#D6AE55]/55 transition-colors flex items-center justify-between gap-3"
+        >
+          <div>
+            <div className="text-[11px] text-[#A7B2C7]">মার্কেটপ্লেস বুকিং ও কমিশন</div>
+            <div className="text-lg font-bold text-white font-mono-tabular mt-0.5">
+              {(adminDb.marketplaceBookings || []).length}টি বুকিং
+            </div>
+            <div className="text-[11px] text-emerald-300 mt-0.5 font-mono-tabular">
+              কমিশন: ৳{(adminDb.commissions || []).filter((c: any) => c.status !== "Voided").reduce((s: number, c: any) => s + (Number(c.companyCommissionTk) || 0), 0).toLocaleString()}
+            </div>
+          </div>
+          <DollarSign className="w-5 h-5 text-emerald-400 shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("mp_referrals")}
+          className="text-left erp-glass-card rounded-2xl p-4 hover:border-[#D6AE55]/55 transition-colors flex items-center justify-between gap-3"
+        >
+          <div>
+            <div className="text-[11px] text-[#A7B2C7]">গ্রাহক রেফারেল ও রিওয়ার্ড</div>
+            <div className="text-lg font-bold text-white font-mono-tabular mt-0.5">
+              {(adminDb.referrals || []).length}টি রেফারেল
+            </div>
+            <div className="text-[11px] text-sky-300 mt-0.5">
+              অপেক্ষমাণ পে-আউট: {(adminDb.referrals || []).filter((r: any) => ["Reward Pending", "Reward Approved"].includes(r.status)).length}টি
+            </div>
+          </div>
+          <ArrowRight className="w-5 h-5 text-[#D6AE55] shrink-0" />
+        </button>
+      </div>
+
       {/* Priority Alerts + AI Operational Insights */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="erp-glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-[#D6AE55]" />
               <span>অগ্রাধিকার সতর্কতা (Priority Alerts)</span>
             </h3>
-            <span className="text-[11px] text-[#A7B2C7] font-mono-tabular">{today}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={dispatchingAlerts}
+                onClick={handleDispatchPriorityAlerts}
+                className="px-2.5 py-1 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-[11px] font-bold rounded-lg inline-flex items-center gap-1.5 shadow disabled:opacity-50 transition-all"
+                title="টেলিগ্রাম ও ইমেইল (rdiswk3@gmail.com)-এ এই সতর্কতাগুলো পাঠিয়ে দিন"
+              >
+                <Send className={`w-3 h-3 ${dispatchingAlerts ? "animate-pulse" : ""}`} />
+                <span>{dispatchingAlerts ? "পাঠানো হচ্ছে..." : "📲 টেলিগ্রাম ও ইমেইলে অ্যালার্ট পাঠান"}</span>
+              </button>
+              <span className="text-[11px] text-[#A7B2C7] font-mono-tabular">{today}</span>
+            </div>
           </div>
+          {dispatchAlertsMsg && (
+            <div
+              className={`p-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 shadow-sm ${
+                dispatchAlertsMsg.type === "success"
+                  ? "bg-emerald-950/70 border border-emerald-500/40 text-emerald-200"
+                  : "bg-red-950/70 border border-red-500/40 text-red-200"
+              }`}
+            >
+              <span>{dispatchAlertsMsg.text}</span>
+              <button
+                type="button"
+                onClick={() => setDispatchAlertsMsg(null)}
+                className="text-xs opacity-70 hover:opacity-100 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <div className="space-y-2 text-xs">
             {lowStockItems.length === 0 && overdueTasks.length === 0 && dueTodayTasks.length === 0 && pendingPOs.length === 0 && (
               <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 flex items-center gap-2">
@@ -358,7 +496,7 @@ export function DashboardOverviewPanel({
               onClick={onActivateVoice}
               className="min-h-[44px] px-4 py-2 bg-[#121B30] hover:bg-[#192644] border border-sky-400/40 text-white text-xs font-semibold rounded-xl"
             >
-              রশিদ আপাকে জিজ্ঞাসা করুন
+              নারগিসকে জিজ্ঞাসা করুন
             </button>
           </div>
         </div>

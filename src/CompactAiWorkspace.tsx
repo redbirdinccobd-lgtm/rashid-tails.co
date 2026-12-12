@@ -113,7 +113,7 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
             </div>
           </div>
           <div className="text-left leading-tight">
-            <div className="text-[11px] font-bold text-white">রশিদ আপা</div>
+            <div className="text-[11px] font-bold text-white">নারগিস</div>
             <div className="text-[9px] text-[#D6AE55]">লাইভ ভয়েস</div>
           </div>
         </button>
@@ -149,7 +149,7 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
           <button
             type="button"
             onClick={onActivateLiveVoice}
-            title="রশিদ আপা লাইভ ভয়েস"
+            title="নারগিস লাইভ ভয়েস"
             className="min-h-[36px] px-2.5 rounded-xl bg-gradient-to-r from-sky-700 to-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 border border-sky-300/40"
           >
             <LiveWaveIcon active={voiceLiveActive} className="w-3.5 h-3.5 text-[#D6AE55]" />
@@ -186,7 +186,7 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
                 }`}
               >
                 <div className="font-semibold text-[10px] text-[#D6AE55] mb-0.5">
-                  {item.role === "user" ? "আপনি" : "রশিদ আপা"}
+                  {item.role === "user" ? "আপনি" : "নারগিস"}
                 </div>
                 <div className="leading-relaxed">{item.text}</div>
                 {item.actions && item.actions.length > 0 && (
@@ -309,7 +309,7 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="রশিদ আপাকে নির্দেশ লিখুন..."
+          placeholder="নারগিসকে নির্দেশ লিখুন..."
           className="flex-1 min-h-[42px] px-3 py-2 bg-[#0D1628] border border-white/15 rounded-xl text-xs text-white focus:border-[#D6AE55] focus:outline-none"
         />
         <button

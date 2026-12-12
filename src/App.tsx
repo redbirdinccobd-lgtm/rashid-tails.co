@@ -50,7 +50,14 @@ import {
   ListChecks,
   ClipboardCheck,
   FolderOpen,
-  ArrowLeft
+  ArrowLeft,
+  Send,
+  Eye,
+  EyeOff,
+  Lock,
+  Award,
+  Briefcase,
+  Gift
 } from "lucide-react";
 import {
   auth,
@@ -64,7 +71,9 @@ import {
   ADMIN_EMAIL,
   type FirebaseUser,
 } from "./firebase";
+import html2canvas from "html2canvas";
 import { VisitingCardSection } from "./VisitingCardSection";
+import { CustomerAiMonitor } from "./CustomerAiMonitor";
 import { LiveVoiceOrbHUD, LiveWaveIcon, type VoiceMessageItem, type LiveUiAction } from "./LiveVoiceOrbHUD";
 import { CompactAiWorkspace, type CompactWorkspaceHistoryItem } from "./CompactAiWorkspace";
 import type {
@@ -88,6 +97,18 @@ import {
   QualityInspectionPanel,
   AiControlCenterPanel,
 } from "./ErpModulesPart2";
+import {
+  MarketplaceHomePillars,
+  FindTechnicianDirectoryPage,
+  TechnicianRegistrationPage,
+  MembershipVerificationPage,
+  CustomerBookingPage,
+  ReferralRewardsPage,
+  PublicReviewsPage,
+  PublicPolicyAndInfoPage,
+} from "./MarketplacePublicPages";
+import { MarketplaceUserPortal } from "./UserPortals";
+import { AdminMarketplacePanel } from "./AdminMarketplacePanel";
 
 const OFFICIAL_LOGO = "/assets/aistudio/a_clean_modern_glossy_corporate_logo_branding_im_0bb95c00.png";
 const DEFAULT_OWNER_PHOTO = "/assets/aistudio/file_000000009100821180f0187881aef125_356de7fc.png";
@@ -160,8 +181,36 @@ export default function App() {
   const [pathname, setPathname] = useState<string>(getInitialRoute);
   const [lang, setLang] = useState<"bn" | "en">("bn");
   const [publicData, setPublicData] = useState<any>({ projects: [], rates: [], shortLinks: [], ownerProfile: null });
+  const [marketplaceData, setMarketplaceData] = useState<any>({
+    technicians: [],
+    reviews: [],
+    stats: { verifiedTechnicians: 0, completedMarketplaceJobs: 0, totalReviews: 0, districtsCovered: 0 },
+    referralProgram: null,
+    commissionSummary: null,
+  });
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [isCustomAdminRoute, setIsCustomAdminRoute] = useState(false);
+
+  const [preselectedBookingTechId, setPreselectedBookingTechId] = useState<string>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("tech") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [activeReferralCode, setActiveReferralCode] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem("rt_referral_attribution");
+      if (!saved) return "";
+      const parsed = JSON.parse(saved);
+      if (parsed?.code && (!parsed.expiresAt || parsed.expiresAt > Date.now())) {
+        return String(parsed.code);
+      }
+      return "";
+    } catch {
+      return "";
+    }
+  });
 
   const [sharedQuote, setSharedQuote] = useState<any>(null);
   const [sharedProject, setSharedProject] = useState<any>(null);
@@ -184,15 +233,24 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((nextPath: string) => {
-    if (window.location.pathname !== nextPath) {
+    const [cleanPath, queryStr] = nextPath.split("?");
+    if (queryStr) {
+      const techParam = new URLSearchParams(queryStr).get("tech");
+      if (techParam) setPreselectedBookingTechId(techParam);
+    }
+    if (window.location.pathname + window.location.search !== nextPath) {
       window.history.pushState({}, "", nextPath);
     }
-    setPathname(nextPath);
+    setPathname(cleanPath || "/");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   useEffect(() => {
-    const onPop = () => setPathname(window.location.pathname || "/");
+    const onPop = () => {
+      setPathname(window.location.pathname || "/");
+      const t = new URLSearchParams(window.location.search).get("tech");
+      if (t) setPreselectedBookingTechId(t);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -205,11 +263,60 @@ export default function App() {
         setLoadingPublic(false);
       })
       .catch(() => setLoadingPublic(false));
+
+    fetch("/api/marketplace/public")
+      .then(r => (r.ok ? r.json() : null))
+      .then(mp => {
+        if (mp) setMarketplaceData(mp);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     refreshPublic();
   }, [refreshPublic]);
+
+  // Track /ref/:code clicks cleanly & persist attribution window
+  useEffect(() => {
+    if (pathname.startsWith("/ref/")) {
+      const code = pathname.replace("/ref/", "").split("/")[0].trim().toUpperCase();
+      if (code) {
+        fetch("/api/marketplace/referrals/track-click", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ referralCode: code }),
+        })
+          .then(r => (r.ok ? r.json() : null))
+          .then(d => {
+            if (d?.valid) {
+              const days = Number(d.attributionDays) || 30;
+              const payload = {
+                code,
+                referrerFirstName: d.referrerFirstName || "",
+                expiresAt: Date.now() + days * 24 * 60 * 60 * 1000,
+              };
+              try {
+                localStorage.setItem("rt_referral_attribution", JSON.stringify(payload));
+              } catch {}
+              setActiveReferralCode(code);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, [pathname]);
+
+  // Restore session user on public pages (e.g. Customer or Technician logged into /portal)
+  useEffect(() => {
+    if (authToken && !currentUser && !isCustomAdminRoute) {
+      fetch("/api/auth/me", { headers: { Authorization: `Bearer ${authToken}` } })
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => {
+          if (d?.user) setCurrentUser(d.user);
+        })
+        .catch(() => {});
+    }
+  }, [authToken, currentUser, isCustomAdminRoute]);
 
   useEffect(() => {
     const baseUrl = (publicData?.appBaseUrl || CLIENT_APP_BASE_URL).replace(/\/+$/, "");
@@ -236,7 +343,34 @@ export default function App() {
   // Check if current path matches Owner's custom hidden admin route
   useEffect(() => {
     const slug = pathname.replace(/^\/+|\/+$/g, "").split("/")[0].toLowerCase();
-    if (!slug || ["services", "catalog", "projects", "quote", "contact", "rashid", "owner", "card", "q", "p", "s"].includes(slug)) {
+    const publicSlugs = [
+      "services",
+      "catalog",
+      "projects",
+      "quote",
+      "contact",
+      "rashid",
+      "owner",
+      "card",
+      "q",
+      "p",
+      "s",
+      "technicians",
+      "technician-register",
+      "verify",
+      "booking",
+      "referral",
+      "ref",
+      "portal",
+      "reviews",
+      "about",
+      "faq",
+      "terms",
+      "privacy",
+      "commission-policy",
+      "referral-policy",
+    ];
+    if (!slug || publicSlugs.includes(slug)) {
       setIsCustomAdminRoute(false);
       return;
     }
@@ -309,6 +443,12 @@ export default function App() {
       const meData = await meRes.json();
       setCurrentUser(meData.user);
 
+      if (["Customer", "Technician"].includes(meData.user?.role)) {
+        setAdminDb(null);
+        setAuthChecking(false);
+        return;
+      }
+
       const dbRes = await fetch("/api/admin/db", {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -355,12 +495,21 @@ export default function App() {
       pathname={pathname}
       navigate={navigate}
       publicData={publicData}
+      marketplaceData={marketplaceData}
+      refreshPublic={refreshPublic}
       loadingPublic={loadingPublic}
       sharedQuote={sharedQuote}
       sharedProject={sharedProject}
       sharedLoading={sharedLoading}
       firebaseUser={firebaseUser}
       firebaseAuthReady={firebaseAuthReady}
+      authToken={authToken}
+      setAuthToken={setAuthToken}
+      currentUser={currentUser}
+      setCurrentUser={setCurrentUser}
+      activeReferralCode={activeReferralCode}
+      preselectedBookingTechId={preselectedBookingTechId}
+      setPreselectedBookingTechId={setPreselectedBookingTechId}
     />
   );
 }
@@ -374,12 +523,21 @@ function PublicBusinessSite({
   pathname,
   navigate,
   publicData,
+  marketplaceData,
+  refreshPublic,
   loadingPublic,
   sharedQuote,
   sharedProject,
   sharedLoading,
   firebaseUser,
-  firebaseAuthReady
+  firebaseAuthReady,
+  authToken,
+  setAuthToken,
+  currentUser,
+  setCurrentUser,
+  activeReferralCode,
+  preselectedBookingTechId,
+  setPreselectedBookingTechId,
 }: any) {
   const [sceneIdx, setSceneIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -663,6 +821,22 @@ function PublicBusinessSite({
       ? "quote"
       : pathname === "/contact"
       ? "contact"
+      : pathname === "/technicians"
+      ? "technicians"
+      : pathname === "/technician-register"
+      ? "technician-register"
+      : pathname === "/verify" || pathname.startsWith("/verify/")
+      ? "verify"
+      : pathname === "/booking"
+      ? "booking"
+      : pathname === "/referral" || pathname.startsWith("/ref/")
+      ? "referral"
+      : pathname === "/portal"
+      ? "portal"
+      : pathname === "/reviews"
+      ? "reviews"
+      : ["/about", "/faq", "/terms", "/privacy", "/commission-policy", "/referral-policy"].includes(pathname)
+      ? "policy"
       : ["/rashid", "/owner", "/card"].includes(pathname)
       ? "owner-profile"
       : pathname.startsWith("/q/")
@@ -731,17 +905,16 @@ function PublicBusinessSite({
           <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-slate-200">
             {[
               { path: "/", bn: "হোম", en: "Home" },
+              { path: "/technicians", bn: "মিস্ত্রি খুঁজুন", en: "Find Technician" },
               { path: "/catalog", bn: "ডিজাইন ক্যাটালগ", en: "Catalog" },
-              { path: "/services", bn: "সেবা ও ক্যালকুলেটর", en: "Services" },
-              { path: "/projects", bn: "প্রজেক্ট গ্যালারি", en: "Projects" },
-              { path: "/rashid", bn: "মালিকের প্রোফাইল", en: "Owner Card" },
-              { path: "/contact", bn: "যোগাযোগ", en: "Contact" }
+              { path: "/referral", bn: "রেফার ও বোনাস", en: "Refer & Earn" },
+              { path: "/portal", bn: currentUser ? "আমার পোর্টাল" : "পোর্টাল / লগইন", en: currentUser ? "My Portal" : "Portal" }
             ].map(link => (
               <button
                 key={link.path}
                 onClick={() => navigate(link.path)}
                 className={`whitespace-nowrap shrink-0 py-1 transition-colors border-b-2 ${
-                  pathname === link.path
+                  pathname === link.path || (link.path === "/referral" && pathname.startsWith("/ref/"))
                     ? "text-[#D9B66F] border-[#C49336]"
                     : "border-transparent hover:text-white hover:border-[#D9B66F]/40"
                 }`}
@@ -751,12 +924,18 @@ function PublicBusinessSite({
             ))}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
-              onClick={() => navigate("/quote")}
+              onClick={() => navigate("/technician-register")}
+              className="hidden lg:inline-flex px-3 py-2 bg-[#102B4E] hover:bg-[#173B6B] border border-[#D9B66F]/40 text-[#D9B66F] text-xs font-bold rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              {lang === "bn" ? "মিস্ত্রি নিবন্ধন" : "Join as Mason"}
+            </button>
+            <button
+              onClick={() => navigate("/booking")}
               className="px-4 py-2 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs md:text-sm font-bold rounded-lg transition-colors whitespace-nowrap shrink-0 shadow-md"
             >
-              {lang === "bn" ? "কোটেশন নিন" : "Request Quote"}
+              {lang === "bn" ? "কাজের বুকিং দিন" : "Book Service"}
             </button>
           </div>
         </div>
@@ -765,11 +944,15 @@ function PublicBusinessSite({
         <div className="md:hidden flex items-center justify-between px-4 py-2 border-t border-white/10 overflow-x-auto gap-4 text-xs font-medium text-slate-300">
           {[
             { path: "/", bn: "হোম", en: "Home" },
+            { path: "/technicians", bn: "মিস্ত্রি খুঁজুন", en: "Technicians" },
+            { path: "/technician-register", bn: "মিস্ত্রি নিবন্ধন", en: "Register" },
+            { path: "/booking", bn: "বুকিং", en: "Book" },
+            { path: "/referral", bn: "রেফার ও বোনাস", en: "Referral" },
+            { path: "/verify", bn: "আইডি যাচাই", en: "Verify ID" },
+            { path: "/portal", bn: "পোর্টাল", en: "Portal" },
             { path: "/catalog", bn: "ক্যাটালগ", en: "Catalog" },
-            { path: "/services", bn: "ক্যালকুলেটর", en: "Services" },
-            { path: "/projects", bn: "প্রজেক্ট", en: "Projects" },
-            { path: "/rashid", bn: "মালিকের প্রোফাইল", en: "Owner" },
-            { path: "/quote", bn: "কোটেশন", en: "Quote" },
+            { path: "/services", bn: "ক্যালকুলেটর", en: "Calculator" },
+            { path: "/rashid", bn: "মালিকের কার্ড", en: "Owner" },
             { path: "/contact", bn: "যোগাযোগ", en: "Contact" }
           ].map(link => (
             <button
@@ -1134,6 +1317,14 @@ function PublicBusinessSite({
                 </div>
               </div>
             </section>
+
+            {/* THREE CORE MARKETPLACE PILLARS ON HOME */}
+            <MarketplaceHomePillars
+              lang={lang}
+              stats={marketplaceData?.stats}
+              referralProgram={marketplaceData?.referralProgram}
+              onNavigate={navigate}
+            />
 
             {/* FEATURED DESIGN CATALOG PREVIEW ON HOME */}
             {catalogItems.length > 0 && (
@@ -2113,6 +2304,102 @@ function PublicBusinessSite({
             </div>
           </section>
         )}
+
+        {/* MARKETPLACE: FIND VERIFIED TECHNICIANS (/technicians) */}
+        {activeSection === "technicians" && (
+          <FindTechnicianDirectoryPage
+            lang={lang}
+            authToken={authToken}
+            currentUser={currentUser}
+            onNavigate={navigate}
+            onBookTechnician={(tech) => {
+              setPreselectedBookingTechId(tech.id);
+              navigate(`/booking?tech=${encodeURIComponent(tech.id)}`);
+            }}
+          />
+        )}
+
+        {/* MARKETPLACE: TECHNICIAN REGISTRATION (/technician-register) */}
+        {activeSection === "technician-register" && (
+          <TechnicianRegistrationPage
+            lang={lang}
+            onSuccessLogin={(token, user) => {
+              sessionStorage.setItem("rt_erp_token", token);
+              setAuthToken(token);
+              setCurrentUser(user);
+              refreshPublic();
+            }}
+            onNavigate={navigate}
+          />
+        )}
+
+        {/* MARKETPLACE: QR MEMBERSHIP VERIFICATION (/verify & /verify/:id) */}
+        {activeSection === "verify" && (
+          <MembershipVerificationPage
+            lang={lang}
+            initialMembershipId={
+              pathname.startsWith("/verify/") ? decodeURIComponent(pathname.replace("/verify/", "").split("/")[0]) : ""
+            }
+            onNavigate={navigate}
+          />
+        )}
+
+        {/* MARKETPLACE: SERVICE BOOKING (/booking) */}
+        {activeSection === "booking" && (
+          <CustomerBookingPage
+            lang={lang}
+            authToken={authToken}
+            currentUser={currentUser}
+            technicians={marketplaceData?.technicians || []}
+            preselectedTechId={preselectedBookingTechId}
+            activeReferralCode={activeReferralCode}
+            onNavigate={navigate}
+          />
+        )}
+
+        {/* MARKETPLACE: REFERRAL & CUSTOMER APPRECIATION (/referral & /ref/:code) */}
+        {activeSection === "referral" && (
+          <ReferralRewardsPage
+            lang={lang}
+            currentUser={currentUser}
+            referralProgram={marketplaceData?.referralProgram}
+            onNavigate={navigate}
+          />
+        )}
+
+        {/* MARKETPLACE: AUTHENTICATED CUSTOMER / TECHNICIAN PORTAL (/portal) */}
+        {activeSection === "portal" && (
+          <MarketplaceUserPortal
+            authToken={authToken}
+            setAuthToken={setAuthToken}
+            currentUser={currentUser}
+            setCurrentUser={setCurrentUser}
+            lang={lang}
+            onNavigate={navigate}
+            activeReferralCode={activeReferralCode}
+            onBookmarkChange={refreshPublic}
+          />
+        )}
+
+        {/* MARKETPLACE: PUBLIC VERIFIED REVIEWS (/reviews) */}
+        {activeSection === "reviews" && (
+          <PublicReviewsPage
+            lang={lang}
+            reviews={marketplaceData?.reviews || []}
+            onNavigate={navigate}
+          />
+        )}
+
+        {/* MARKETPLACE: PUBLIC ABOUT, FAQ, TERMS, PRIVACY & POLICIES */}
+        {activeSection === "policy" && (
+          <PublicPolicyAndInfoPage
+            page={pathname.replace("/", "") as any}
+            lang={lang}
+            commissionSummary={marketplaceData?.commissionSummary}
+            referralProgram={marketplaceData?.referralProgram}
+            onNavigate={navigate}
+          />
+        )}
       </main>
 
       {/* WhatsApp Floating Button */}
@@ -2126,6 +2413,9 @@ function PublicBusinessSite({
         <Phone className="w-5 h-5" />
       </a>
 
+      {/* Customer AI Assistant & Visual Design Monitor (Ira) */}
+      <CustomerAiMonitor catalogItems={publicData?.catalog || []} onNavigate={navigate} />
+
       {/* Quiet Corporate Footer (No Admin Portal Links Exposed Publicly) */}
       <footer className="no-print relative z-10 bg-[#070B14]/95 border-t border-white/10 py-10 mt-auto">
         <div className="max-w-7xl mx-auto px-4 md:px-6 grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -2135,18 +2425,29 @@ function PublicBusinessSite({
               <span className="font-bold text-sm text-[#F5F0E9]">রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস</span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              ডিজাইন • নির্মাণ • স্থায়িত্ব — অম্বিকাপুর, ফরিদপুর। আমাদের কাজ ও সততাই আমাদের একমাত্র ভরসা।
+              ডিজাইন • নির্মাণ • স্থায়িত্ব — অম্বিকাপুর, ফরিদপুর। ভেরিফায়েড টাইল মিস্ত্রি মার্কেটপ্লেস ও পেশাদার নির্মাণ সেবা।
             </p>
           </div>
           <div className="text-xs text-slate-400 space-y-2">
-            <div className="font-semibold text-[#D9B66F]">দ্রুত লিংক</div>
-            <div className="flex flex-wrap gap-4">
-              <button onClick={() => navigate("/")} className="hover:text-white">হোম</button>
+            <div className="font-semibold text-[#D9B66F]">মার্কেটপ্লেস ও দ্রুত লিংক</div>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <button onClick={() => navigate("/technicians")} className="hover:text-white">মিস্ত্রি খুঁজুন</button>
+              <button onClick={() => navigate("/technician-register")} className="hover:text-white">মিস্ত্রি নিবন্ধন</button>
+              <button onClick={() => navigate("/verify")} className="hover:text-white">QR কার্ড যাচাই</button>
+              <button onClick={() => navigate("/booking")} className="hover:text-white">কাজের বুকিং</button>
+              <button onClick={() => navigate("/referral")} className="hover:text-white">রেফার ও বোনাস</button>
+              <button onClick={() => navigate("/portal")} className="hover:text-white">পোর্টাল লগইন</button>
+              <button onClick={() => navigate("/reviews")} className="hover:text-white">কাস্টমার রিভিউ</button>
+              <button onClick={() => navigate("/services")} className="hover:text-white">টাইলস ক্যালকুলেটর</button>
               <button onClick={() => navigate("/catalog")} className="hover:text-white">ডিজাইন ক্যাটালগ</button>
-              <button onClick={() => navigate("/services")} className="hover:text-white">সেবা ও ক্যালকুলেটর</button>
               <button onClick={() => navigate("/projects")} className="hover:text-white">প্রজেক্ট</button>
-              <button onClick={() => navigate("/rashid")} className="hover:text-white">মালিকের প্রোফাইল</button>
-              <button onClick={() => navigate("/quote")} className="hover:text-white">কোটেশন</button>
+              <button onClick={() => navigate("/rashid")} className="hover:text-white">মালিকের কার্ড</button>
+              <button onClick={() => navigate("/about")} className="hover:text-white">আমাদের সম্পর্কে</button>
+              <button onClick={() => navigate("/faq")} className="hover:text-white">FAQ</button>
+              <button onClick={() => navigate("/commission-policy")} className="hover:text-white">কমিশন নীতি</button>
+              <button onClick={() => navigate("/referral-policy")} className="hover:text-white">রেফারেল নীতি</button>
+              <button onClick={() => navigate("/terms")} className="hover:text-white">শর্তাবলি</button>
+              <button onClick={() => navigate("/privacy")} className="hover:text-white">গোপনীয়তা</button>
               <button onClick={() => navigate("/contact")} className="hover:text-white">যোগাযোগ</button>
             </div>
           </div>
@@ -2177,7 +2478,7 @@ function PublicBusinessSite({
           </div>
         </div>
         <div className="max-w-7xl mx-auto px-4 md:px-6 mt-8 pt-4 border-t border-white/5 text-center text-[11px] text-slate-500">
-          © 2026 Rashid Tiles & Flooring Solutions. All rights reserved.
+          © 2026 Rashid Tiles & Flooring Solutions (www.rashidtiles.com). All rights reserved.
         </div>
       </footer>
 
@@ -3270,7 +3571,7 @@ function PrivateAdminPortal({
   // Real-Time Bengali Live Voice Agent ("রশিদ আপা")
   const [voiceDockOpen, setVoiceDockOpen] = useState(false);
   const [voiceMessages, setVoiceMessages] = useState<VoiceMessageItem[]>([
-    { role: "assistant", text: "আসসালামু আলাইকুম রশিদ ভাই, আমি রশিদ আপা — বলুন আজ কী সাহায্য করবো?" }
+    { role: "assistant", text: "আসসালামু আলাইকুম রশিদ ভাই, আমি নারগিস — বলুন আজ কী সাহায্য করবো?" }
   ]);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceThinking, setVoiceThinking] = useState(false);
@@ -3335,10 +3636,94 @@ function PrivateAdminPortal({
   const [newPw, setNewPw] = useState("");
   const [pwMsg, setPwMsg] = useState("");
 
+  // Environment Variables & Telegram/Email Integration Secrets
+  const [envVarsList, setEnvVarsList] = useState<any[]>([]);
+  const [envTgChatId, setEnvTgChatId] = useState("@rashid_tiles_admin");
+  const [envTgBotToken, setEnvTgBotToken] = useState("");
+  const [envTgBotMasked, setEnvTgBotMasked] = useState("");
+  const [envNotifEmail, setEnvNotifEmail] = useState("rdiswk3@gmail.com");
+  const [envAutoDaily, setEnvAutoDaily] = useState(true);
+  const [envAutoAlerts, setEnvAutoAlerts] = useState(true);
+  const [showTgTokenInput, setShowTgTokenInput] = useState(false);
+  const [envSaving, setEnvSaving] = useState(false);
+  const [envMsg, setEnvMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const loadIntegrationSettings = useCallback(async (token: string) => {
+    if (!token) return;
+    try {
+      const res = await fetch("/api/settings/integration", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.settings) {
+          setEnvNotifEmail(data.settings.notificationEmail || "rdiswk3@gmail.com");
+          setEnvTgChatId(data.settings.telegramChatId || "@rashid_tiles_admin");
+          setEnvTgBotMasked(data.settings.telegramBotTokenMasked || "");
+          setEnvAutoDaily(data.settings.autoSendDailyReport ?? true);
+          setEnvAutoAlerts(data.settings.autoSendPriorityAlerts ?? true);
+        }
+        if (Array.isArray(data.envVariables)) {
+          setEnvVarsList(data.envVariables);
+        }
+      }
+    } catch {
+      // Ignore if non-Owner/Manager
+    }
+  }, []);
+
+  const handleSaveIntegrationEnv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEnvSaving(true);
+    setEnvMsg(null);
+    try {
+      const payload: any = {
+        notificationEmail: envNotifEmail.trim(),
+        telegramChatId: envTgChatId.trim(),
+        autoSendDailyReport: envAutoDaily,
+        autoSendPriorityAlerts: envAutoAlerts,
+      };
+      if (envTgBotToken.trim()) {
+        payload.telegramBotToken = envTgBotToken.trim();
+      }
+      const res = await fetch("/api/settings/integration", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setEnvMsg({ type: "error", text: data.error || "সেভ করতে সমস্যা হয়েছে।" });
+      } else {
+        setEnvTgBotToken("");
+        await loadIntegrationSettings(authToken);
+        await fetchAdminData(authToken);
+        setEnvMsg({
+          type: "success",
+          text: "ইনভারমেন্ট ভেরিয়েবল ও টেলিগ্রাম/ইমেইল সিক্রেট সফলভাবে সংরক্ষিত হয়েছে!",
+        });
+      }
+    } catch {
+      setEnvMsg({ type: "error", text: "নেটওয়ার্ক ত্রুটি, আবার চেষ্টা করুন।" });
+    } finally {
+      setEnvSaving(false);
+    }
+  };
+
   useEffect(() => {
     if (adminDb) {
       setCustomAdminInput(adminDb.customAdminSlug || "rt-admin");
       setOwnerPhotoPreview(adminDb.ownerProfile?.photoUrl || DEFAULT_OWNER_PHOTO);
+      if (adminDb.integrationSummary) {
+        setEnvNotifEmail(adminDb.integrationSummary.notificationEmail || "rdiswk3@gmail.com");
+        setEnvTgChatId(adminDb.integrationSummary.telegramChatId || "@rashid_tiles_admin");
+        setEnvTgBotMasked(adminDb.integrationSummary.telegramBotTokenMasked || "");
+        setEnvAutoDaily(adminDb.integrationSummary.autoSendDailyReport ?? true);
+        setEnvAutoAlerts(adminDb.integrationSummary.autoSendPriorityAlerts ?? true);
+      }
       if (adminDb.siteContent) {
         setCmsHeroTitleBn(adminDb.siteContent.heroTitleBn || "রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস");
         setCmsHeroTaglineBn(adminDb.siteContent.heroTaglineBn || "ডিজাইন • নির্মাণ • স্থায়িত্ব");
@@ -3354,6 +3739,12 @@ function PrivateAdminPortal({
       }
     }
   }, [adminDb]);
+
+  useEffect(() => {
+    if (authToken && (adminTab === "urls" || adminTab === "overview")) {
+      void loadIntegrationSettings(authToken);
+    }
+  }, [authToken, adminTab, loadIntegrationSettings]);
 
   useEffect(() => {
     setScreenContext((prev) => (prev.activeTab === adminTab ? prev : { ...prev, activeTab: adminTab }));
@@ -3445,6 +3836,40 @@ function PrivateAdminPortal({
       if (!adminDb) return;
       const nowStr = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
       const sec = section === "voice" || section === "ai" || section === "urls" || section === "owner" ? "overview" : section;
+
+      if (sec === "priority_alerts") {
+        const todayStr = new Date().toISOString().split("T")[0];
+        const lowMats = (adminDb.materials || []).filter((m: any) => Number(m.stockQty) <= Number(m.minStockThreshold));
+        const overdue = (adminDb.tasks || []).filter((t: any) => t.status !== "Done" && t.dueDate && t.dueDate < todayStr);
+        setPdfExportData({
+          title: customTitle || "জরুরি অগ্রাধিকার সতর্কতা রিপোর্ট (Priority Alerts)",
+          subtitle: "কম মজুদ মালামাল ও মেয়াদোত্তীর্ণ সাইট টাস্ক পর্যবেক্ষণ",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "কম স্টক মালামাল", value: `${lowMats.length}টি` },
+            { label: "সময় অতিক্রান্ত টাস্ক", value: `${overdue.length}টি` }
+          ],
+          columns: ["ধরণ / বিষয়", "আইডি ও বিবরণ", "বর্তমান অবস্থা", "প্রয়োজনীয় সীমা / ডেডলাইন", "স্ট্যাটাস / পরামর্শ"],
+          rows: [
+            ...lowMats.map((m: any) => [
+              "স্টক সংকট",
+              `${m.id} · ${m.name}`,
+              `${m.stockQty} ${m.unit}`,
+              `ন্যূনতম: ${m.minStockThreshold} ${m.unit}`,
+              "অবিলম্বে নতুন পারচেজ অর্ডার জারি করুন"
+            ]),
+            ...overdue.map((t: any) => [
+              "সময় অতিক্রান্ত টাস্ক",
+              `${t.id} · ${t.title} (${t.projectId} F${t.floorNum})`,
+              `দায়িত্বে: ${t.assignedToName}`,
+              `নির্ধারিত: ${t.dueDate}`,
+              "জরুরি ভিত্তিতে সাইট পরিদর্শন ও সমাপ্ত করুন"
+            ])
+          ],
+          summaryNote: customNote || "অগ্রাধিকার ভিত্তিক সাইট সতর্কবার্তা — অবিলম্বে পদক্ষেপ গ্রহণ আবশ্যক।"
+        });
+        return;
+      }
 
       if (sec === "catalog_cms" || sec === "catalog") {
         const items = adminDb.catalog || [];
@@ -3753,6 +4178,25 @@ function PrivateAdminPortal({
     URL.revokeObjectURL(url);
   };
 
+  const downloadPdfReportPng = async () => {
+    const sheetEl = document.getElementById("letterhead-sheet-container");
+    if (!sheetEl) return;
+    try {
+      const canvas = await html2canvas(sheetEl, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+      });
+      const dataUrl = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `rashid-tiles-letterhead-${Date.now()}.png`;
+      a.click();
+    } catch (err) {
+      console.error("PNG export error:", err);
+    }
+  };
+
   const speakBengali = useCallback(
     async (text: string, onDoneCallback?: () => void) => {
       if (voiceMuted || !text.trim()) {
@@ -3824,6 +4268,56 @@ function PrivateAdminPortal({
     [authToken, voiceMuted]
   );
 
+  const [dispatchingReport, setDispatchingReport] = useState(false);
+  const [dispatchNotification, setDispatchNotification] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const dispatchReportViaTelegramAndEmail = useCallback(
+    async (customSection?: string, customNote?: string, customTitle?: string) => {
+      setDispatchingReport(true);
+      setDispatchNotification(null);
+      try {
+        const sec = customSection || (pdfExportData ? "current_export" : "overview");
+        const title = customTitle || pdfExportData?.title || "রশিদ টাইলস রিয়েল-টাইম বিজনেস রিপোর্ট";
+        const note = customNote || pdfExportData?.summaryNote || "অফিসিয়াল লেটারহেড ও সারাংশ রিপোর্ট।";
+
+        const res = await fetch("/api/dispatch/telegram-email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify({
+            section: sec,
+            title,
+            summaryNote: note,
+            channel: "both"
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setDispatchNotification({
+            type: "error",
+            text: data.error || "টেলিগ্রাম ও ইমেইল পাঠাতে ব্যর্থ হয়েছে।"
+          });
+        } else {
+          setDispatchNotification({
+            type: "success",
+            text: `সফলভাবে টেলিগ্রাম ও ইমেইলে (${data.dispatch?.recipientEmail || "rdiswk3@gmail.com"}) পাঠানো হয়েছে!`
+          });
+          setTimeout(() => setDispatchNotification(null), 7000);
+        }
+      } catch {
+        setDispatchNotification({
+          type: "error",
+          text: "সার্ভার নেটওয়ার্ক ত্রুটি, অনুগ্রহ করে পুনরায় চেষ্টা করুন।"
+        });
+      } finally {
+        setDispatchingReport(false);
+      }
+    },
+    [authToken, pdfExportData]
+  );
+
   const applyLiveUiAction = useCallback(
     async (action: LiveUiAction) => {
       if (action.dbUpdated) {
@@ -3853,9 +4347,16 @@ function PrivateAdminPortal({
           action.pdfExportRequest.title,
           action.pdfExportRequest.summaryNote
         );
+        if (action.pdfExportRequest.autoDispatch) {
+          dispatchReportViaTelegramAndEmail(
+            action.pdfExportRequest.section,
+            action.pdfExportRequest.summaryNote,
+            action.pdfExportRequest.title
+          );
+        }
       }
     },
-    [authToken, fetchAdminData, openPdfExport, refreshPublic]
+    [authToken, fetchAdminData, openPdfExport, refreshPublic, dispatchReportViaTelegramAndEmail]
   );
 
   const sendCompactWorkspaceCommand = useCallback(
@@ -4473,6 +4974,36 @@ function PrivateAdminPortal({
     );
   }
 
+  if (["Customer", "Technician"].includes(currentUser.role)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#080E1C] p-4">
+        <div className="surface-multilayer border border-[#D9B66F]/45 rounded-2xl p-6 md:p-8 max-w-md w-full text-center space-y-4">
+          <ShieldCheck className="w-10 h-10 text-[#D9B66F] mx-auto" />
+          <h2 className="text-lg font-bold text-white">{currentUser.name} ({currentUser.role})</h2>
+          <p className="text-xs text-slate-300">
+            এই অংশটি শুধুমাত্র অভ্যন্তরীণ ERP স্টাফদের জন্য। আপনার মার্কেটপ্লেস ড্যাশবোর্ডে যেতে নিচের বাটনে ক্লিক করুন।
+          </p>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => navigate("/portal")}
+              className="w-full py-2.5 bg-[#C49336] text-[#090E1A] text-xs font-bold rounded-xl"
+            >
+              আমার {currentUser.role === "Technician" ? "মিস্ত্রি" : "গ্রাহক"} পোর্টালে যান (/portal)
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full py-2 bg-red-950/60 text-red-200 text-xs rounded-xl border border-red-800/40"
+            >
+              লগআউট
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!adminDb) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#091120] text-slate-300 text-sm">
@@ -4490,6 +5021,14 @@ function PrivateAdminPortal({
         { id: "overview", label: "ড্যাশবোর্ড ওভারভিউ", icon: Layers },
         { id: "projects", label: "প্রজেক্ট ও ফ্লোর ট্র্যাকিং", icon: Building2 },
         { id: "tasks", label: "টাস্ক ও ওয়ার্কফ্লো", icon: ListChecks },
+      ],
+    },
+    {
+      title: "MARKETPLACE & REFERRALS",
+      items: [
+        { id: "mp_technicians", label: "মিস্ত্রি ভেরিফিকেশন ও কার্ড", icon: ShieldCheck },
+        { id: "mp_bookings", label: "মার্কেটপ্লেস বুকিং ও কমিশন", icon: Briefcase },
+        { id: "mp_referrals", label: "রেফারেল ও রিওয়ার্ড পে-আউট", icon: Gift },
       ],
     },
     {
@@ -4516,8 +5055,8 @@ function PrivateAdminPortal({
         { id: "clients", label: "ক্লায়েন্ট CRM", icon: UserCircle2 },
         { id: "catalog_cms", label: "ক্যাটালগ ও সাইট CMS", icon: LayoutGrid },
         { id: "ai", label: "AI কন্ট্রোল সেন্টার", icon: Bot },
-        { id: "urls", label: "শর্ট ইউআরএল ও ক্লাউড", icon: Link2 },
-        { id: "owner", label: "মালিক, RBAC ও অডিট", icon: ShieldCheck },
+        { id: "urls", label: "সিক্রেট, ক্লাউড ও ইউআরএল", icon: Link2 },
+        { id: "owner", label: "মালিক, RBAC ও অডিট", icon: Award },
       ],
     },
   ];
@@ -4626,7 +5165,7 @@ function PrivateAdminPortal({
             className="w-full min-h-[42px] py-2 bg-gradient-to-r from-[#0F3556] to-[#124B64] hover:from-[#14446E] hover:to-[#165C7A] text-white text-xs font-bold rounded-xl border border-sky-400/40 flex items-center justify-center gap-2 shadow-md"
           >
             <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4 text-[#D6AE55]" />
-            <span>রশিদ আপা (লাইভ ভয়েস)</span>
+            <span>নারগিস (লাইভ ভয়েস)</span>
           </button>
           <button
             type="button"
@@ -4743,7 +5282,7 @@ function PrivateAdminPortal({
               className="min-h-[42px] px-3 py-2 bg-gradient-to-r from-sky-700 to-emerald-700 hover:from-sky-600 hover:to-emerald-600 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow"
             >
               <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4" />
-              <span className="hidden sm:inline">{voiceDockOpen ? "লাইভ ভয়েস চলছে" : "রশিদ আপা (ভয়েস)"}</span>
+              <span className="hidden sm:inline">{voiceDockOpen ? "লাইভ ভয়েস চলছে" : "নারগিস (ভয়েস)"}</span>
             </button>
             <button
               type="button"
@@ -4939,11 +5478,243 @@ function PrivateAdminPortal({
           />
         )}
 
+        {adminTab === "mp_technicians" && (
+          <AdminMarketplacePanel
+            mode="technicians"
+            authToken={authToken}
+            currentUser={currentUser}
+            onRefreshParent={async () => {
+              await fetchAdminData(authToken);
+              refreshPublic();
+            }}
+            onOpenPdf={openPdfExport}
+          />
+        )}
+
+        {adminTab === "mp_bookings" && (
+          <AdminMarketplacePanel
+            mode="bookings"
+            authToken={authToken}
+            currentUser={currentUser}
+            onRefreshParent={async () => {
+              await fetchAdminData(authToken);
+              refreshPublic();
+            }}
+            onOpenPdf={openPdfExport}
+          />
+        )}
+
+        {adminTab === "mp_referrals" && (
+          <AdminMarketplacePanel
+            mode="referrals"
+            authToken={authToken}
+            currentUser={currentUser}
+            onRefreshParent={async () => {
+              await fetchAdminData(authToken);
+              refreshPublic();
+            }}
+            onOpenPdf={openPdfExport}
+          />
+        )}
+
         {adminTab === "urls" && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl font-bold text-white">কাস্টম শর্ট ইউআরএল ও ক্লাউড ডিপ্লয়মেন্ট</h2>
-              <p className="text-xs text-slate-300">অ্যাডমিন ও মালিকের ইউআরএল কাস্টমাইজেশন, শর্ট লিংক তৈরি এবং Firebase Cloud Firestore সিঙ্ক</p>
+              <h2 className="text-2xl font-bold text-white">ইনভারমেন্ট ভেরিয়েবল, টেলিগ্রাম/ইমেইল সিক্রেট ও ক্লাউড সেটআপ</h2>
+              <p className="text-xs text-slate-300">টেলিগ্রাম বট টোকেন, চ্যাট আইডি, ইমেইল এড্রেস সিক্রেট সংরক্ষণ এবং Firebase Cloud Firestore সিঙ্ক</p>
+            </div>
+
+            {/* ENVIRONMENT VARIABLES & TELEGRAM/EMAIL SECRETS PANEL */}
+            <div className="surface-multilayer border border-sky-400/40 rounded-xl p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-sky-300 flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-[#D9B66F]" />
+                    <span>ইনভারমেন্ট ভেরিয়েবল ও সিক্রেট ভল্ট (Environment Variables & Secrets)</span>
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    সকল গোপন টোকেন ও ডিসপ্যাচ চ্যানেল সার্ভারে নিরাপদ ও এনক্রিপ্টেড/মাস্কড অবস্থায় সংরক্ষিত থাকে।
+                  </p>
+                </div>
+                <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 font-mono">
+                  Server-Side Secured
+                </span>
+              </div>
+
+              {/* Active Environment Variables Table */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {(envVarsList.length > 0
+                  ? envVarsList
+                  : [
+                      {
+                        key: "TELEGRAM_BOT_TOKEN",
+                        label: "টেলিগ্রাম বট সিক্রেট টোকেন (@BotFather)",
+                        configured: Boolean(envTgBotMasked),
+                        source: envTgBotMasked ? "Secret Vault" : "Not Set",
+                        preview: envTgBotMasked || "অনির্ধারিত",
+                      },
+                      {
+                        key: "TELEGRAM_CHAT_ID",
+                        label: "টেলিগ্রাম চ্যাট আইডি / চ্যানেল",
+                        configured: Boolean(envTgChatId),
+                        source: "Configured",
+                        preview: envTgChatId,
+                      },
+                      {
+                        key: "NOTIFICATION_EMAIL",
+                        label: "রিপোর্ট ও সতর্কতা ইমেইল এড্রেস",
+                        configured: Boolean(envNotifEmail),
+                        source: "Configured",
+                        preview: envNotifEmail,
+                      },
+                      {
+                        key: "GEMINI_API_KEY",
+                        label: "ভয়েস ও এআই ইঞ্জিন (GEMINI_API_KEY)",
+                        configured: true,
+                        source: "AI Studio Runtime Secret",
+                        preview: "••••••••সক্রিয়",
+                      },
+                    ]
+                ).map((ev) => (
+                  <div
+                    key={ev.key}
+                    className="p-3.5 rounded-xl bg-[#091120] border border-white/10 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-mono text-[11px] font-bold text-[#D9B66F]">{ev.key}</div>
+                      <div className="text-[11px] text-slate-300 truncate">{ev.label}</div>
+                      <div className="text-[10px] text-slate-500 mt-0.5">উৎস: {ev.source}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          ev.configured
+                            ? "bg-emerald-950/80 text-emerald-300 border border-emerald-500/40"
+                            : "bg-amber-950/80 text-amber-300 border border-amber-500/40"
+                        }`}
+                      >
+                        {ev.configured ? "সক্রিয়" : "ফাঁকা"}
+                      </span>
+                      <div className="font-mono text-[11px] text-white mt-1 max-w-[160px] truncate">{ev.preview}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Add / Update Secret Form */}
+              <form onSubmit={handleSaveIntegrationEnv} className="space-y-4 pt-2 border-t border-white/10">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">
+                      টেলিগ্রাম চ্যাট আইডি (`TELEGRAM_CHAT_ID`)
+                    </label>
+                    <input
+                      type="text"
+                      value={envTgChatId}
+                      onChange={(e) => setEnvTgChatId(e.target.value)}
+                      placeholder="@rashid_tiles_admin অথবা 123456789"
+                      className="w-full px-3 py-2.5 bg-[#091120] border border-white/15 rounded-lg text-white focus:border-[#D9B66F] focus:outline-none font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">
+                      টেলিগ্রাম বট সিক্রেট (`TELEGRAM_BOT_TOKEN`)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showTgTokenInput ? "text" : "password"}
+                        value={envTgBotToken}
+                        onChange={(e) => setEnvTgBotToken(e.target.value)}
+                        placeholder={envTgBotMasked ? `বর্তমান: ${envTgBotMasked} (বদলাতে লিখুন)` : "123456789:ABCdef..."}
+                        className="w-full pl-3 pr-9 py-2.5 bg-[#091120] border border-white/15 rounded-lg text-white focus:border-[#D9B66F] focus:outline-none font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowTgTokenInput((s) => !s)}
+                        className="absolute right-2.5 top-2.5 text-slate-400 hover:text-white"
+                        title={showTgTokenInput ? "লুকান" : "দেখুন"}
+                      >
+                        {showTgTokenInput ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">
+                      রিপোর্ট ইমেইল এড্রেস (`NOTIFICATION_EMAIL`)
+                    </label>
+                    <input
+                      type="email"
+                      value={envNotifEmail}
+                      onChange={(e) => setEnvNotifEmail(e.target.value)}
+                      placeholder="rdiswk3@gmail.com"
+                      className="w-full px-3 py-2.5 bg-[#091120] border border-white/15 rounded-lg text-white focus:border-[#D9B66F] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {envMsg && (
+                  <div
+                    className={`p-3 rounded-lg text-xs font-semibold ${
+                      envMsg.type === "success"
+                        ? "bg-emerald-950/70 border border-emerald-500/40 text-emerald-200"
+                        : "bg-red-950/70 border border-red-500/40 text-red-200"
+                    }`}
+                  >
+                    {envMsg.text}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={envAutoDaily}
+                        onChange={(e) => setEnvAutoDaily(e.target.checked)}
+                        className="rounded border-white/20 bg-[#091120] text-[#D9B66F]"
+                      />
+                      <span>দৈনিক রিপোর্ট অটো-সেন্ড</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={envAutoAlerts}
+                        onChange={(e) => setEnvAutoAlerts(e.target.checked)}
+                        className="rounded border-white/20 bg-[#091120] text-[#D9B66F]"
+                      />
+                      <span>অগ্রাধিকার সতর্কতা অটো-সেন্ড</span>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={dispatchingReport}
+                      onClick={() =>
+                        dispatchReportViaTelegramAndEmail(
+                          "overview",
+                          "টেস্ট কনফিগারেশন — টেলিগ্রাম বট, চ্যাট আইডি এবং ইমেইল সংযোগ সফলভাবে যাচাই করা হয়েছে।",
+                          "রশিদ টাইলস — টেস্ট সংযোগ বার্তা"
+                        )
+                      }
+                      className="px-3.5 py-2 bg-[#121B30] hover:bg-[#192644] border border-sky-400/50 text-sky-200 text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>টেস্ট ডিসপ্যাচ পাঠান</span>
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={envSaving}
+                      className="px-5 py-2 bg-[#D9B66F] hover:bg-[#E7C888] disabled:opacity-50 text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>{envSaving ? "সংরক্ষণ হচ্ছে..." : "সিক্রেট ও ভেরিয়েবল সেভ করুন"}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
 
             <div className="surface-multilayer border border-[#D9B66F]/40 rounded-xl p-6 space-y-4">
@@ -5727,6 +6498,7 @@ gcloud run deploy rashid-tiles-platform \\
         fallbackThinking={voiceThinking}
         fallbackSpeaking={voiceSpeaking}
         muted={voiceMuted}
+        onOpenPdfExport={openPdfExport}
         onToggleMute={() => {
           setVoiceMuted(m => !m);
           if (!voiceMuted) {
@@ -5738,11 +6510,34 @@ gcloud run deploy rashid-tiles-platform \\
 
       {/* UNIVERSAL BRANDED PDF EXPORT MODAL & PRINT SHEET */}
       {pdfExportData && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
-          <div className="print-only-sheet bg-white text-slate-900 rounded-2xl max-w-4xl w-full p-6 md:p-8 shadow-2xl space-y-6">
-            <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-              <div className="text-sm font-bold text-[#102B4E]">PDF প্রিভিউ ও এক্সপোর্ট</div>
+        <div className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
+          <div id="letterhead-sheet-container" className="relative print-only-sheet bg-white text-slate-900 rounded-2xl max-w-4xl w-full p-6 md:p-8 shadow-2xl space-y-6 overflow-hidden">
+            {/* Background Branding Watermark */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-4 z-0">
+              <img src={OFFICIAL_LOGO} alt="" className="w-[420px] h-[420px] object-contain select-none" />
+            </div>
+
+            <div className="no-print relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              <div className="text-sm font-bold text-[#102B4E]">অফিসিয়াল লেটারহেড ও প্রিভিউ</div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={dispatchingReport}
+                  onClick={() => dispatchReportViaTelegramAndEmail()}
+                  className="px-4 py-2 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow disabled:opacity-50 transition-all"
+                  title="টেলিগ্রাম ও ইমেইল (rdiswk3@gmail.com)-এ এই রিপোর্টটি সরাসরি পাঠিয়ে দিন"
+                >
+                  <Send className={`w-3.5 h-3.5 ${dispatchingReport ? "animate-pulse" : ""}`} />
+                  <span>{dispatchingReport ? "পাঠানো হচ্ছে..." : "📲 টেলিগ্রাম ও ইমেইলে পাঠান"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={downloadPdfReportPng}
+                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>সেভ as PNG</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -5757,7 +6552,7 @@ gcloud run deploy rashid-tiles-platform \\
                   className="px-4 py-2 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>রিপোর্ট ডাউনলোড (.html)</span>
+                  <span>ডাউনলোড (.html)</span>
                 </button>
                 <button
                   type="button"
@@ -5769,8 +6564,27 @@ gcloud run deploy rashid-tiles-platform \\
               </div>
             </div>
 
-            {/* Official Letterhead */}
-            <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#C49336] pb-4">
+            {dispatchNotification && (
+              <div
+                className={`no-print relative z-10 p-3 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 shadow-sm ${
+                  dispatchNotification.type === "success"
+                    ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+                    : "bg-red-50 text-red-800 border border-red-300"
+                }`}
+              >
+                <span>{dispatchNotification.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setDispatchNotification(null)}
+                  className="text-xs opacity-70 hover:opacity-100 font-bold"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {/* Official Letterhead Header */}
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#C49336] pb-4">
               <div className="flex items-center gap-3">
                 <img src={OFFICIAL_LOGO} alt="Logo" className="w-14 h-14 object-contain rounded-lg bg-[#140A12] p-1 border border-[#C49336]" />
                 <div>
@@ -5784,7 +6598,7 @@ gcloud run deploy rashid-tiles-platform \\
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {pdfExportData.kpis.map((k, idx) => (
                 <div key={idx} className="border border-slate-200 rounded-lg p-3 bg-slate-50">
                   <div className="text-[11px] text-slate-500">{k.label}</div>
@@ -5793,7 +6607,7 @@ gcloud run deploy rashid-tiles-platform \\
               ))}
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="relative z-10 overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse border border-slate-300">
                 <thead>
                   <tr className="bg-[#102B4E] text-white">
@@ -5815,12 +6629,12 @@ gcloud run deploy rashid-tiles-platform \\
             </div>
 
             {pdfExportData.summaryNote && (
-              <div className="p-3.5 rounded-lg bg-amber-50 border border-[#C49336]/50 text-xs text-slate-800">
+              <div className="relative z-10 p-3.5 rounded-lg bg-amber-50 border border-[#C49336]/50 text-xs text-slate-800">
                 <strong className="text-[#102B4E]">ভয়েস / নির্বাহী নোট:</strong> {pdfExportData.summaryNote}
               </div>
             )}
 
-            <div className="pt-6 border-t border-slate-200 flex justify-between text-[11px] text-slate-500">
+            <div className="relative z-10 pt-6 border-t border-slate-200 flex justify-between text-[11px] text-slate-500">
               <span>প্রস্তুতকারী: {currentUser.name} ({currentUser.role})</span>
               <span>স্বত্বাধিকারী: মোঃ রশিদ আহমেদ (+8801721942124)</span>
             </div>

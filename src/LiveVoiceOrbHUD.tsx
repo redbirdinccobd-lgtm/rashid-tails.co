@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Volume2, VolumeX, X, Send, ImagePlus, PhoneOff, AlertTriangle } from "lucide-react";
+import { Volume2, VolumeX, X, Send, ImagePlus, PhoneOff, AlertTriangle, FileText } from "lucide-react";
 import type {
   ExecutionStepItem,
   PendingConfirmation,
@@ -16,7 +16,7 @@ export interface VoiceMessageItem {
 export interface LiveUiAction {
   dbUpdated?: boolean;
   activeTabTarget?: string | null;
-  pdfExportRequest?: { section: string; title?: string; summaryNote?: string } | null;
+  pdfExportRequest?: { section: string; title?: string; summaryNote?: string; autoDispatch?: boolean; channel?: "both" | "telegram" | "email" } | null;
   actionsExecuted?: string[];
   uiDirective?: Omit<UiDirective, "nonce"> | null;
   executionSteps?: ExecutionStepItem[];
@@ -44,6 +44,7 @@ interface LiveVoiceOrbHUDProps {
   fallbackSpeaking: boolean;
   muted: boolean;
   onToggleMute: () => void;
+  onOpenPdfExport?: (section: string, title?: string, summaryNote?: string) => void;
 }
 
 /**
@@ -169,6 +170,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
   fallbackSpeaking,
   muted,
   onToggleMute,
+  onOpenPdfExport,
 }) => {
   const [liveStatus, setLiveStatus] = useState<"connecting" | "listening" | "speaking" | "paused" | "fallback">("connecting");
   const [liveUserDraft, setLiveUserDraft] = useState("");
@@ -474,7 +476,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
     const startMicStream = async (ws: WebSocket) => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
-          setStatusNotice("এই ব্রাউজারে মাইক্রোফোন অ্যাক্সেস নেই — নিচে লিখে রশিদ আপার সাথে কথা বলুন।");
+          setStatusNotice("এই ব্রাউজারে মাইক্রোফোন অ্যাক্সেস নেই — নিচে লিখে নারগিসের সাথে কথা বলুন।");
           return;
         }
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -530,7 +532,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
         };
       } catch {
         if (!cancelled) {
-          setStatusNotice("অডিও পারমিশন দেওয়া হয়নি — নিচে লিখে রশিদ আপাকে বলুন (উত্তর ফিমেল ভয়েসে আসবে)।");
+          setStatusNotice("অডিও পারমিশন দেওয়া হয়নি — নিচে লিখে নারগিসকে বলুন (উত্তর ফিমেল ভয়েসে আসবে)।");
         }
       }
     };
@@ -552,6 +554,33 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
     const freqData = new Uint8Array(64);
     let phase = 0;
 
+    // Smoothed acoustic bands
+    let smoothBass = 0;
+    let smoothLowMid = 0;
+    let smoothMid = 0;
+    let smoothHighMid = 0;
+    let smoothTreble = 0;
+    let prevEnergy = 0;
+    let shockwaveCooldown = 0;
+
+    interface ShockwaveRing {
+      radius: number;
+      maxRadius: number;
+      opacity: number;
+      speed: number;
+      lineWidth: number;
+    }
+    const shockwaves: ShockwaveRing[] = [];
+
+    // Ambient harmonic floating acoustic particles
+    const particles = Array.from({ length: 14 }).map((_, i) => ({
+      angle: (i / 14) * Math.PI * 2,
+      speed: 0.007 + (i % 3) * 0.004,
+      baseDist: 60 + (i % 4) * 8,
+      size: 1.2 + (i % 3) * 0.7,
+      phaseOffset: i * 0.48,
+    }));
+
     const renderOrb = () => {
       const canvas = canvasRef.current;
       if (canvas) {
@@ -567,100 +596,335 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
           ctx.scale(dpr, dpr);
           ctx.clearRect(0, 0, size, size);
 
-          // Sample speaker output energy if playing
-          let spkEnergy = 0;
-          if (outputAnalyserRef.current && (statusRef.current === "speaking" || fallbackSpeaking)) {
-            outputAnalyserRef.current.getByteFrequencyData(freqData);
-            let sum = 0;
-            for (let i = 0; i < freqData.length; i++) sum += freqData[i];
-            spkEnergy = Math.min(1, sum / (freqData.length * 140));
-          } else if (fallbackSpeaking) {
-            spkEnergy = 0.45 + Math.sin(phase * 3.5) * 0.25;
-          }
-          speakerVolumeRef.current = speakerVolumeRef.current * 0.72 + spkEnergy * 0.28;
+          const isSpeaking = statusRef.current === "speaking" || fallbackSpeaking;
+          const isListening = statusRef.current === "listening" && !micPausedRef.current;
+          const isThinking = fallbackThinking;
+          const isPaused = micPausedRef.current;
 
-          const activeState = fallbackThinking
+          // Multi-band frequency extraction from actual AudioAnalyser
+          let hasActiveAudio = false;
+          if (isSpeaking && outputAnalyserRef.current) {
+            outputAnalyserRef.current.getByteFrequencyData(freqData);
+            hasActiveAudio = true;
+          } else if (isListening && inputAnalyserRef.current) {
+            inputAnalyserRef.current.getByteFrequencyData(freqData);
+            hasActiveAudio = true;
+          } else {
+            freqData.fill(0);
+          }
+
+          let rawBass = 0;
+          let rawLowMid = 0;
+          let rawMid = 0;
+          let rawHighMid = 0;
+          let rawTreble = 0;
+
+          if (hasActiveAudio) {
+            // Bass: bins 1 to 6
+            let bSum = 0;
+            for (let i = 1; i <= 6; i++) bSum += freqData[i] || 0;
+            rawBass = bSum / (6 * 255);
+
+            // Low-Mid: bins 7 to 16
+            let lmSum = 0;
+            for (let i = 7; i <= 16; i++) lmSum += freqData[i] || 0;
+            rawLowMid = lmSum / (10 * 255);
+
+            // Mid: bins 17 to 32
+            let mSum = 0;
+            for (let i = 17; i <= 32; i++) mSum += freqData[i] || 0;
+            rawMid = mSum / (16 * 255);
+
+            // High-Mid: bins 33 to 46
+            let hmSum = 0;
+            for (let i = 33; i <= 46; i++) hmSum += freqData[i] || 0;
+            rawHighMid = hmSum / (14 * 255);
+
+            // Treble: bins 47 to 62
+            let trSum = 0;
+            for (let i = 47; i <= 62; i++) trSum += freqData[i] || 0;
+            rawTreble = trSum / (16 * 255);
+          } else if (fallbackSpeaking) {
+            // Synthetic organic vocal oscillation if fallback TTS playing without direct analyser node
+            const synth = 0.42 + Math.sin(phase * 3.8) * 0.28;
+            rawBass = synth * 0.82;
+            rawLowMid = synth * 0.95;
+            rawMid = synth * 1.0;
+            rawHighMid = synth * 0.65;
+            rawTreble = synth * 0.45;
+          } else if (isThinking) {
+            const brainwave = 0.35 + Math.sin(phase * 2.4) * 0.18;
+            rawBass = brainwave * 0.6;
+            rawLowMid = brainwave * 0.75;
+            rawMid = brainwave * 0.9;
+            rawHighMid = brainwave * 0.5;
+            rawTreble = brainwave * 0.3;
+          }
+
+          // Smooth frequency envelopes for fluid 60FPS organic physics
+          smoothBass = smoothBass * 0.72 + rawBass * 0.28;
+          smoothLowMid = smoothLowMid * 0.70 + rawLowMid * 0.30;
+          smoothMid = smoothMid * 0.68 + rawMid * 0.32;
+          smoothHighMid = smoothHighMid * 0.65 + rawHighMid * 0.35;
+          smoothTreble = smoothTreble * 0.62 + rawTreble * 0.38;
+
+          const activeState = isThinking
             ? "thinking"
-            : statusRef.current === "speaking" || fallbackSpeaking
+            : isSpeaking
             ? "speaking"
-            : micPausedRef.current
+            : isPaused
             ? "paused"
             : "listening";
 
-          const energy =
+          const totalEnergy =
             activeState === "speaking"
-              ? Math.max(0.28, speakerVolumeRef.current)
+              ? Math.max(0.24, smoothBass * 0.35 + smoothMid * 0.45 + smoothTreble * 0.2)
               : activeState === "thinking"
-              ? 0.4
+              ? 0.38
               : activeState === "paused"
               ? 0.04
-              : Math.max(0.08, micVolumeRef.current * 0.9);
+              : Math.max(0.08, smoothBass * 0.3 + smoothMid * 0.5 + micVolumeRef.current * 0.6);
 
-          phase += 0.032 + energy * 0.055;
+          speakerVolumeRef.current = speakerVolumeRef.current * 0.72 + totalEnergy * 0.28;
+
+          phase += 0.032 + totalEnergy * 0.055;
 
           const cx = size / 2;
           const cy = size / 2;
-          const baseR = 54 + energy * 14;
+          const baseR = 52 + totalEnergy * 14 + smoothBass * 8;
 
-          // Outer ambient halo
-          const haloGrad = ctx.createRadialGradient(cx, cy, baseR * 0.4, cx, cy, baseR * 1.65);
+          // Transient detection for radiating acoustic shockwave ripples
+          if (
+            totalEnergy - prevEnergy > 0.12 &&
+            totalEnergy > 0.36 &&
+            shockwaveCooldown <= 0 &&
+            shockwaves.length < 4
+          ) {
+            shockwaves.push({
+              radius: baseR + 2,
+              maxRadius: baseR * (1.75 + smoothBass * 0.5),
+              opacity: 0.85,
+              speed: 1.35 + smoothBass * 1.8,
+              lineWidth: 2.2,
+            });
+            shockwaveCooldown = 14;
+          }
+          if (shockwaveCooldown > 0) shockwaveCooldown--;
+          prevEnergy = totalEnergy;
+
+          // 1. Ambient Halo Glow
+          const haloGrad = ctx.createRadialGradient(cx, cy, baseR * 0.35, cx, cy, baseR * 1.75);
           if (activeState === "speaking") {
-            haloGrad.addColorStop(0, "rgba(217, 182, 111, 0.45)");
-            haloGrad.addColorStop(0.55, "rgba(244, 114, 182, 0.22)");
+            haloGrad.addColorStop(0, `rgba(245, 158, 11, ${0.4 + smoothBass * 0.3})`);
+            haloGrad.addColorStop(0.55, `rgba(244, 114, 182, ${0.2 + smoothMid * 0.2})`);
             haloGrad.addColorStop(1, "rgba(7, 13, 25, 0)");
           } else if (activeState === "thinking") {
             haloGrad.addColorStop(0, "rgba(129, 140, 248, 0.45)");
             haloGrad.addColorStop(0.6, "rgba(196, 147, 54, 0.2)");
             haloGrad.addColorStop(1, "rgba(7, 13, 25, 0)");
           } else if (activeState === "paused") {
-            haloGrad.addColorStop(0, "rgba(148, 163, 184, 0.2)");
+            haloGrad.addColorStop(0, "rgba(148, 163, 184, 0.18)");
             haloGrad.addColorStop(1, "rgba(7, 13, 25, 0)");
           } else {
-            haloGrad.addColorStop(0, "rgba(56, 189, 248, 0.42)");
-            haloGrad.addColorStop(0.55, "rgba(16, 185, 129, 0.2)");
+            haloGrad.addColorStop(0, `rgba(56, 189, 248, ${0.4 + smoothMid * 0.3})`);
+            haloGrad.addColorStop(0.55, `rgba(16, 185, 129, ${0.2 + smoothBass * 0.2})`);
             haloGrad.addColorStop(1, "rgba(7, 13, 25, 0)");
           }
           ctx.fillStyle = haloGrad;
           ctx.beginPath();
-          ctx.arc(cx, cy, baseR * 1.65, 0, Math.PI * 2);
+          ctx.arc(cx, cy, baseR * 1.75, 0, Math.PI * 2);
           ctx.fill();
 
-          // Concentric organic sound ripples (3 waves)
-          for (let layer = 0; layer < 3; layer++) {
+          // 2. Dispersive Acoustic Shockwave Rings (transient peaks radiating outward)
+          for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const sw = shockwaves[i];
+            sw.radius += sw.speed;
+            sw.opacity *= 0.945;
+            if (sw.radius >= sw.maxRadius || sw.opacity <= 0.02) {
+              shockwaves.splice(i, 1);
+              continue;
+            }
             ctx.beginPath();
+            ctx.arc(cx, cy, sw.radius, 0, Math.PI * 2);
+            ctx.strokeStyle =
+              activeState === "speaking"
+                ? `rgba(251, 191, 36, ${sw.opacity * 0.7})`
+                : activeState === "thinking"
+                ? `rgba(167, 139, 250, ${sw.opacity * 0.7})`
+                : `rgba(56, 189, 248, ${sw.opacity * 0.7})`;
+            ctx.lineWidth = Math.max(0.6, sw.lineWidth * (sw.opacity / 0.85));
+            ctx.stroke();
+          }
+
+          // 3. Multi-Band Responsive Audio Frequency Ripples (5 Distinct Harmonic Rings)
+          const rippleConfigs = [
+            // Layer 0: Sub-bass resonance ring (reacts to deep vowels & vocal weight)
+            {
+              baseOffset: 6 + smoothBass * 10,
+              lobes: 3,
+              speedMult: 1.1,
+              amp: 3 + smoothBass * 14,
+              lineWidth: 2.0,
+              freqSampleOffset: 2,
+              alphaSpeaking: 0.55,
+              alphaListening: 0.50,
+            },
+            // Layer 1: Vocal fundamental & low-mid ripple (reacts to pitch & formants)
+            {
+              baseOffset: 15 + smoothLowMid * 14,
+              lobes: 4,
+              speedMult: -1.3,
+              amp: 4 + smoothLowMid * 16,
+              lineWidth: 1.8,
+              freqSampleOffset: 10,
+              alphaSpeaking: 0.48,
+              alphaListening: 0.44,
+            },
+            // Layer 2: Formant speech petals (reacts to consonants and speech vowels)
+            {
+              baseOffset: 25 + smoothMid * 18,
+              lobes: 6,
+              speedMult: 1.5,
+              amp: 4 + smoothMid * 18,
+              lineWidth: 1.5,
+              freqSampleOffset: 22,
+              alphaSpeaking: 0.42,
+              alphaListening: 0.38,
+            },
+            // Layer 3: High-mid acoustic crest wave (reacts to articulation)
+            {
+              baseOffset: 35 + smoothHighMid * 20,
+              lobes: 10,
+              speedMult: -1.8,
+              amp: 2.5 + smoothHighMid * 12,
+              lineWidth: 1.2,
+              freqSampleOffset: 36,
+              alphaSpeaking: 0.35,
+              alphaListening: 0.30,
+            },
+            // Layer 4: Treble sibilance corona (reacts to breath and high frequency shimmer)
+            {
+              baseOffset: 45 + smoothTreble * 22,
+              lobes: 16,
+              speedMult: 2.2,
+              amp: 1.5 + smoothTreble * 10,
+              lineWidth: 0.9,
+              freqSampleOffset: 52,
+              alphaSpeaking: 0.28,
+              alphaListening: 0.24,
+            },
+          ];
+
+          for (let layer = 0; layer < rippleConfigs.length; layer++) {
+            const cfg = rippleConfigs[layer];
             const steps = 96;
-            const layerRadius = baseR + layer * 8 + energy * (6 + layer * 5);
+            ctx.beginPath();
+
+            const layerR = baseR + cfg.baseOffset;
             for (let i = 0; i <= steps; i++) {
               const angle = (i / steps) * Math.PI * 2;
-              const wave1 = Math.sin(angle * (3 + layer) + phase * (layer % 2 === 0 ? 1 : -1.2)) * (3 + energy * 10);
-              const wave2 = Math.cos(angle * 5 - phase * 1.7 + layer) * (2 + energy * 6);
-              const r = layerRadius + wave1 + wave2;
+
+              // Sample frequency bin mapped to angle for authentic multi-band deformation
+              const binIdx = Math.min(
+                63,
+                Math.max(
+                  0,
+                  cfg.freqSampleOffset +
+                    Math.floor(Math.abs(Math.sin(angle * 2 + phase * 0.4)) * 8)
+                )
+              );
+              const freqVal = (freqData[binIdx] || 0) / 255;
+
+              const waveLobe =
+                Math.sin(angle * cfg.lobes + phase * cfg.speedMult) * cfg.amp;
+              const freqRipple = freqVal * (6 + layer * 3) * (totalEnergy * 1.5);
+              const microShimmer =
+                Math.cos(angle * (cfg.lobes * 2) - phase * 2.5) * (1.2 + smoothTreble * 3);
+
+              const r = layerR + waveLobe + freqRipple + microShimmer;
               const x = cx + Math.cos(angle) * r;
               const y = cy + Math.sin(angle) * r;
+
               if (i === 0) ctx.moveTo(x, y);
               else ctx.lineTo(x, y);
             }
             ctx.closePath();
-            ctx.strokeStyle =
-              activeState === "speaking"
-                ? `rgba(251, 191, 36, ${0.42 - layer * 0.11})`
-                : activeState === "thinking"
-                ? `rgba(167, 139, 250, ${0.42 - layer * 0.11})`
-                : activeState === "paused"
-                ? `rgba(148, 163, 184, ${0.22 - layer * 0.06})`
-                : `rgba(56, 189, 248, ${0.42 - layer * 0.11})`;
-            ctx.lineWidth = 1.6;
+
+            // Gradient stroke for rich chromatic dispersion
+            if (activeState === "speaking") {
+              const strkGrad = ctx.createLinearGradient(
+                cx - layerR,
+                cy - layerR,
+                cx + layerR,
+                cy + layerR
+              );
+              strkGrad.addColorStop(0, `rgba(251, 191, 36, ${cfg.alphaSpeaking})`);
+              strkGrad.addColorStop(0.5, `rgba(244, 114, 182, ${cfg.alphaSpeaking * 0.85})`);
+              strkGrad.addColorStop(1, `rgba(217, 182, 111, ${cfg.alphaSpeaking * 0.7})`);
+              ctx.strokeStyle = strkGrad;
+            } else if (activeState === "thinking") {
+              ctx.strokeStyle = `rgba(167, 139, 250, ${cfg.alphaSpeaking * 0.9})`;
+            } else if (activeState === "paused") {
+              ctx.strokeStyle = `rgba(148, 163, 184, 0.16)`;
+            } else {
+              const strkGrad = ctx.createLinearGradient(
+                cx - layerR,
+                cy - layerR,
+                cx + layerR,
+                cy + layerR
+              );
+              strkGrad.addColorStop(0, `rgba(56, 189, 248, ${cfg.alphaListening})`);
+              strkGrad.addColorStop(0.6, `rgba(16, 185, 129, ${cfg.alphaListening * 0.85})`);
+              strkGrad.addColorStop(1, `rgba(14, 165, 233, ${cfg.alphaListening * 0.7})`);
+              ctx.strokeStyle = strkGrad;
+            }
+
+            ctx.lineWidth = cfg.lineWidth;
             ctx.stroke();
           }
 
-          // Core iridescent liquid sphere
+          // 4. Acoustic Harmonic Particles orbiting on the ripples
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.angle += p.speed * (1 + totalEnergy * 2.2);
+
+            const pDist =
+              baseR +
+              18 +
+              (i % 5) * 8 +
+              smoothMid * 14 +
+              Math.sin(p.angle * 3 + phase + p.phaseOffset) * (smoothBass * 8);
+
+            const px = cx + Math.cos(p.angle) * pDist;
+            const py = cy + Math.sin(p.angle) * pDist;
+            const pSize = p.size * (1 + smoothTreble * 1.5 + smoothMid * 0.8);
+
+            ctx.beginPath();
+            ctx.arc(px, py, pSize, 0, Math.PI * 2);
+            ctx.fillStyle =
+              activeState === "speaking"
+                ? `rgba(254, 240, 138, ${0.4 + smoothTreble * 0.5})`
+                : activeState === "thinking"
+                ? `rgba(199, 210, 254, ${0.45})`
+                : activeState === "paused"
+                ? "rgba(148, 163, 184, 0.2)"
+                : `rgba(186, 230, 253, ${0.4 + smoothMid * 0.5})`;
+            ctx.fill();
+          }
+
+          // 5. Core Iridescent Liquid Sphere (morphing with vocal timbre)
           ctx.beginPath();
           const coreSteps = 100;
           for (let i = 0; i <= coreSteps; i++) {
             const angle = (i / coreSteps) * Math.PI * 2;
+            const binIdx = Math.min(31, Math.floor(Math.abs(Math.sin(angle * 3 + phase * 0.5)) * 28));
+            const freqN = (freqData[binIdx] || 0) / 255;
+
             const distort =
-              Math.sin(angle * 3 + phase * 1.5) * (2.2 + energy * 7) +
-              Math.cos(angle * 4 - phase * 1.1) * (1.8 + energy * 5);
+              Math.sin(angle * 3 + phase * 1.5) * (2.2 + smoothBass * 8) +
+              Math.cos(angle * 4 - phase * 1.2) * (1.8 + smoothMid * 6) +
+              freqN * 4 * totalEnergy;
+
             const r = baseR + distort;
             const x = cx + Math.cos(angle) * r;
             const y = cy + Math.sin(angle) * r;
@@ -700,7 +964,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
           ctx.fillStyle = coreGrad;
           ctx.fill();
 
-          // Glossy specular highlight inside sphere
+          // 6. Glossy Specular Highlight inside Sphere
           const shineGrad = ctx.createRadialGradient(
             cx - baseR * 0.32,
             cy - baseR * 0.34,
@@ -709,7 +973,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
             cy - baseR * 0.22,
             baseR * 0.65
           );
-          shineGrad.addColorStop(0, "rgba(255,255,255,0.65)");
+          shineGrad.addColorStop(0, "rgba(255,255,255,0.7)");
           shineGrad.addColorStop(1, "rgba(255,255,255,0)");
           ctx.fillStyle = shineGrad;
           ctx.fill();
@@ -758,9 +1022,9 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
   const displayStatusText = fallbackThinking
     ? "নির্দেশ কার্যকর হচ্ছে..."
     : liveStatus === "connecting"
-    ? "রশিদ আপার সাথে সংযোগ হচ্ছে..."
+    ? "নারগিসের সাথে সংযোগ হচ্ছে..."
     : liveStatus === "speaking" || fallbackSpeaking
-    ? "রশিদ আপা কথা বলছেন — চাইলে মাঝেই কথা বলতে পারেন"
+    ? "নারগিস কথা বলছেন — চাইলে মাঝেই কথা বলতে পারেন"
     : micPaused
     ? "কথা বলা সাময়িক বিরতি — আবার শুরু করতে অর্ব ট্যাপ করুন"
     : liveStatus === "fallback"
@@ -778,7 +1042,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
             </div>
           </div>
           <div>
-            <div className="text-sm font-bold text-white tracking-wide">রশিদ আপা · লাইভ ভয়েস</div>
+            <div className="text-sm font-bold text-white tracking-wide">নারগিস · লাইভ ভয়েস</div>
             <div className="text-[11px] text-[#D9B66F]">
               {liveStatus === "speaking" || fallbackSpeaking
                 ? "মিষ্টি নারী কণ্ঠে উত্তর দিচ্ছেন"
@@ -788,7 +1052,18 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {onOpenPdfExport && (
+            <button
+              type="button"
+              onClick={() => onOpenPdfExport(activeTab === "overview" ? "reports" : activeTab)}
+              title="বর্তমান কাজের রিপোর্ট / পেজ PDF হিসেবে এক্সপোর্ট করুন"
+              className="px-2.5 py-1.5 rounded-xl bg-[#D9B66F]/20 hover:bg-[#D9B66F]/35 border border-[#D9B66F]/50 text-[#D9B66F] text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>PDF</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleMute}
@@ -846,9 +1121,14 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
                 {m.actions.map((act, i) => (
                   <span
                     key={i}
-                    className="text-[10px] font-mono-tabular px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300"
+                    className={`text-[10px] font-mono-tabular px-2.5 py-0.5 rounded-full border ${
+                      act.toLowerCase().includes("telegram") || act.toLowerCase().includes("email")
+                        ? "bg-sky-950/90 border-sky-400/50 text-sky-200"
+                        : "bg-emerald-950/90 border-emerald-500/40 text-emerald-300"
+                    }`}
                   >
-                    ⚡ {act}
+                    {act.toLowerCase().includes("telegram") ? "📲 " : "⚡ "}
+                    {act}
                   </span>
                 ))}
               </div>
@@ -889,11 +1169,37 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
         )}
       </div>
 
+      {/* On-Screen Direct PDF Export Bar (Available Anytime While Talking) */}
+      {onOpenPdfExport && (
+        <div className="px-3.5 py-2 bg-[#0A1428] border-t border-[#D9B66F]/25 flex items-center gap-1.5 overflow-x-auto">
+          <span className="text-[10px] font-bold text-[#D9B66F] shrink-0 flex items-center gap-1">
+            <FileText className="w-3 h-3" />
+            <span>PDF এক্সপোর্ট:</span>
+          </span>
+          {[
+            { sec: "reports", label: "দৈনিক কাজের রিপোর্ট" },
+            { sec: "projects", label: "প্রজেক্ট সামারি" },
+            { sec: "priority_alerts", label: "অগ্রাধিকার সতর্কতা" },
+            { sec: "accounts", label: "হিসাব লেজার" },
+          ].map((item) => (
+            <button
+              key={item.sec}
+              type="button"
+              onClick={() => onOpenPdfExport(item.sec)}
+              className="shrink-0 text-[10px] px-2.5 py-1 rounded-lg bg-[#121F3B] hover:bg-[#192B52] border border-[#D9B66F]/40 text-amber-100 font-semibold transition-colors"
+            >
+              📄 {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Quick Tap Suggestions */}
       <div className="px-4 py-2 bg-[#070E1C] border-t border-white/10 flex flex-wrap gap-1.5">
         {[
           "আজকের কাজের রিপোর্ট তৈরি করো",
-          "ক্যাটালগ ও সাইট সিএমএস খোলো",
+          "আজকের রিপোর্ট টেলিগ্রাম ও ইমেইলে পাঠাও",
+          "অগ্রাধিকার সতর্কতা টেলিগ্রামে দাও",
           "এই পেজটা PDF এক্সপোর্ট করো",
           "চলমান প্রজেক্ট দেখাও",
         ].map((cmd) => (

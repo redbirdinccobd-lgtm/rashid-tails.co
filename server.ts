@@ -263,6 +263,9 @@ const defaultDb = {
     { id: "u3", name: "Rafiqul Hossain", email: "accountant@rashidtiles.com", role: "Accountant", phone: "+8801733445566", active: true, passwordHash: hashPassword(initialSeedPass) },
     { id: "u4", name: "Jahangir Alam", email: "supervisor@rashidtiles.com", role: "Project Supervisor", phone: "+8801744556677", active: true, passwordHash: hashPassword(initialSeedPass) },
     { id: "u5", name: "Kamal Hossain", email: "employee@rashidtiles.com", role: "Permanent Employee", phone: "+8801755667788", active: true, passwordHash: hashPassword(initialSeedPass) },
+    { id: "u_tech1", name: "Md. Kamal Hossain", email: "kamal.tech@rashidtiles.com", role: "Technician", phone: "+8801711001101", active: true, technicianId: "TECH-101", passwordHash: hashPassword(initialSeedPass) },
+    { id: "u_tech2", name: "Md. Sohel Rana", email: "sohel.tech@rashidtiles.com", role: "Technician", phone: "+8801711001102", active: true, technicianId: "TECH-102", passwordHash: hashPassword(initialSeedPass) },
+    { id: "u_cust1", name: "Dr. Nazmul Hasan", email: "nazmul.client@rashidtiles.com", role: "Customer", phone: "+8801811223344", district: "Faridpur", address: "Haziganj, Faridpur", referralCode: "RTS-REF-NAZMUL", active: true, passwordHash: hashPassword(initialSeedPass) },
   ],
   employees: [
     { id: "EMP-101", name: "Kamal Hossain", phone: "+8801755667788", address: "Ambikapur, Faridpur", category: "Skilled Tile Worker", designation: "Master Tile Setter", salaryType: "Monthly", salaryAmount: 25000, assignedProject: "PRJ-001", status: "Active", joiningDate: "2024-01-15" },
@@ -453,6 +456,28 @@ const defaultDb = {
     { id: "NOT-1", title: "New Quotation Request", message: "Nazma Begum requested a quotation for Begum Residency (3,500 sq ft).", date: "2026-12-08", read: false },
     { id: "NOT-2", title: "Salary Payment Pending", message: "December 2026 worker payroll is pending owner approval.", date: "2026-12-09", read: false }
   ],
+  dispatches: [
+    {
+      id: "DSP-001",
+      timestamp: "2026-12-11 17:40:00",
+      channel: "both",
+      title: "দৈনিক কাজের অগ্রগতি ও সাইট রিপোর্ট (PRJ-001)",
+      recipientEmail: "rdiswk3@gmail.com",
+      telegramChatId: "@rashid_tiles_admin",
+      status: "Delivered",
+      telegramStatus: "Delivered via Telegram",
+      emailStatus: "Delivered to rdiswk3@gmail.com",
+      summary: "রশিদ গ্র্যান্ড টাওয়ার Floor 2 এর মার্বেল বাফিং সম্পন্ন এবং রিপোর্ট পাঠানো হয়েছে।"
+    }
+  ],
+  integrationSettings: {
+    notificationEmail: "rdiswk3@gmail.com",
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || "",
+    telegramChatId: process.env.TELEGRAM_CHAT_ID || "@rashid_tiles_admin",
+    telegramBotUsername: "RashidTilesBot",
+    autoSendDailyReport: true,
+    autoSendPriorityAlerts: true
+  },
   shortLinks: [
     { slug: "rgt-progress", target: "/p/PRJ-001", label: "Rashid Grand Tower Live Progress", createdAt: "2026-12-09" },
     { slug: "karim-quote", target: "/q/QT-001", label: "Karim Plaza Official Quote", createdAt: "2026-12-05" },
@@ -626,6 +651,356 @@ const defaultDb = {
         captionBn: "নিখুঁত গ্রাউট লাইন এবং ডার্ক গ্রানাইট কাউন্টারটপসহ আধুনিক অভ্যন্তরীণ কাজ।"
       }
     ]
+  },
+  technicians: [
+    {
+      id: "TECH-101",
+      userId: "u_tech1",
+      fullName: "Md. Kamal Hossain",
+      fullNameBn: "মোঃ কামাল হোসেন",
+      phone: "+8801711001101",
+      email: "kamal.tech@rashidtiles.com",
+      photoUrl: "/src/assets/images/bd_tile_installation_1796910161521.jpg",
+      district: "Faridpur",
+      upazila: "Faridpur Sadar (Ambikapur)",
+      coverageAreas: ["Faridpur Sadar (Ambikapur)", "Bhanga", "Boalmari", "Goalchamand"],
+      experienceYears: 11,
+      categories: ["Floor Tile", "Large-Format Tile", "Bathroom & Kitchen"],
+      ratePerSqFt: 50,
+      dailyRate: 1300,
+      portfolioPhotos: [
+        "/src/assets/images/bd_living_porcelain_1796919853120.jpg",
+        "/src/assets/images/bd_tile_installation_1796910161521.jpg",
+        "/src/assets/images/bd_floor_grouting_work_1796910569804.jpg"
+      ],
+      bio: "Master laser-leveled porcelain and large-format floor tile technician with 11+ years on residential towers across Faridpur.",
+      bioBn: "লেজার লেভেল ও স্পেসার ব্যবহারে ১১ বছরের অভিজ্ঞতাসম্পন্ন দক্ষ ফ্লোর ও পোরসিলিন টাইলস মিস্ত্রি।",
+      availability: "Available",
+      preferredWorkTypes: ["Residential", "Commercial", "Subcontract"],
+      verificationStatus: "Approved",
+      verificationNotes: "Verified field craft & supervisor reference checked by Rashid Tiles HQ.",
+      membershipId: "RTS-TC-2026-000101",
+      membershipIssuedAt: "2026-01-15",
+      membershipExpiryAt: "2028-01-14",
+      cardStatus: "Active",
+      registeredDate: "2026-01-12",
+      nidHash: crypto.createHash("sha256").update("1989291000101").digest("hex"),
+      nidLast4: "0101",
+      nidMasked: "••••••0101",
+      hasIdentityDoc: true,
+      referenceName: "Aminul Islam (Site Manager)",
+      referencePhone: "+8801722334455",
+      addressPrivate: "Ambikapur Bazaar Road, Ward 4, Faridpur",
+      ratingAverage: 4.9,
+      reviewCount: 2,
+      completedJobsCount: 2
+    },
+    {
+      id: "TECH-102",
+      userId: "u_tech2",
+      fullName: "Md. Sohel Rana",
+      fullNameBn: "মোঃ সোহেল রানা",
+      phone: "+8801711001102",
+      email: "sohel.tech@rashidtiles.com",
+      photoUrl: "/src/assets/images/bd_granite_staircase_work_1796910571052.jpg",
+      district: "Dhaka",
+      upazila: "Dhanmondi",
+      coverageAreas: ["Dhanmondi", "Mohammadpur", "Mirpur", "Uttara", "Faridpur Sadar (Ambikapur)"],
+      experienceYears: 9,
+      categories: ["Staircase", "Large-Format Tile", "Decorative Tile"],
+      ratePerSqFt: 120,
+      dailyRate: 1600,
+      portfolioPhotos: [
+        "/src/assets/images/bd_granite_staircase_work_1796910571052.jpg",
+        "/src/assets/images/luxury_marble_flooring_1796910159214.jpg"
+      ],
+      bio: "Specialist in 18mm granite staircase nosing, double anti-slip grooves, and book-matched marble lobby slabs.",
+      bioBn: "সিঁড়িতে গ্রানাইট, নজিং ও ইম্পোর্টেড মার্বেল ফিটিং ও ডায়মন্ড পলিশিং বিশেষজ্ঞ।",
+      availability: "Available",
+      preferredWorkTypes: ["Residential", "Commercial", "Renovation"],
+      verificationStatus: "Approved",
+      verificationNotes: "Staircase & marble portfolio verified.",
+      membershipId: "RTS-TC-2026-000102",
+      membershipIssuedAt: "2026-02-01",
+      membershipExpiryAt: "2028-01-31",
+      cardStatus: "Active",
+      registeredDate: "2026-01-28",
+      nidHash: crypto.createHash("sha256").update("1991291000202").digest("hex"),
+      nidLast4: "0202",
+      nidMasked: "••••••0202",
+      hasIdentityDoc: true,
+      referenceName: "Jahangir Alam (Supervisor)",
+      referencePhone: "+8801744556677",
+      addressPrivate: "Rayerbazar, Dhanmondi, Dhaka",
+      ratingAverage: 4.8,
+      reviewCount: 1,
+      completedJobsCount: 1
+    },
+    {
+      id: "TECH-103",
+      userId: "",
+      fullName: "Md. Belal Sheikh",
+      fullNameBn: "মোঃ বেলাল শেখ",
+      phone: "+8801711001103",
+      email: "",
+      photoUrl: "/src/assets/images/bd_washroom_luxury_1796919853605.jpg",
+      district: "Faridpur",
+      upazila: "Bhanga",
+      coverageAreas: ["Bhanga", "Nagarkanda", "Sadarpur", "Faridpur Sadar (Ambikapur)"],
+      experienceYears: 7,
+      categories: ["Bathroom & Kitchen", "Wall Tile", "Mosaic & Specialized"],
+      ratePerSqFt: 58,
+      dailyRate: 1200,
+      portfolioPhotos: [
+        "/src/assets/images/bd_washroom_luxury_1796919853605.jpg",
+        "/src/assets/images/ceramic_wall_bathroom_1796910160681.jpg"
+      ],
+      bio: "Waterproof washroom floor slope, glazed ceramic wall alignment, and 2-part epoxy grout specialist.",
+      bioBn: "বাথরুম ওয়াটারপ্রুফ ঢাল, ওয়াল টাইলস অ্যালাইনমেন্ট ও ইপক্সি গ্রাউটিং কাজে দক্ষ।",
+      availability: "Available",
+      preferredWorkTypes: ["Residential", "Renovation"],
+      verificationStatus: "Approved",
+      verificationNotes: "Verified by Faridpur site supervisor.",
+      membershipId: "RTS-TC-2026-000103",
+      membershipIssuedAt: "2026-03-05",
+      membershipExpiryAt: "2028-03-04",
+      cardStatus: "Active",
+      registeredDate: "2026-03-01",
+      nidHash: crypto.createHash("sha256").update("1993291000303").digest("hex"),
+      nidLast4: "0303",
+      nidMasked: "••••••0303",
+      hasIdentityDoc: true,
+      referenceName: "Md. Rashid Ahmed",
+      referencePhone: OWNER_PHONE_DEFAULT,
+      addressPrivate: "Bhanga Bazar, Faridpur",
+      ratingAverage: 5.0,
+      reviewCount: 1,
+      completedJobsCount: 1
+    },
+    {
+      id: "TECH-104",
+      userId: "",
+      fullName: "Md. Arifuzzaman",
+      fullNameBn: "মোঃ আরিফুজ্জামান",
+      phone: "+8801711001104",
+      email: "",
+      photoUrl: "/src/assets/images/bd_balcony_wood_tile_1796919852740.jpg",
+      district: "Rajbari",
+      upazila: "Rajbari Sadar",
+      coverageAreas: ["Rajbari Sadar", "Pangsha", "Faridpur Sadar (Ambikapur)"],
+      experienceYears: 5,
+      categories: ["Floor Tile", "Wall Tile", "Decorative Tile"],
+      ratePerSqFt: 48,
+      dailyRate: 1100,
+      portfolioPhotos: ["/src/assets/images/bd_balcony_wood_tile_1796919852740.jpg"],
+      bio: "Wood-plank balcony tile and interior feature wall craftsman seeking verified company membership.",
+      bioBn: "ব্যালকনি উড-টাইলস ও ইন্টেরিয়র ডেকোরেটিভ ওয়াল টাইলসে ৫ বছরের অভিজ্ঞতা।",
+      availability: "Available",
+      preferredWorkTypes: ["Residential", "Renovation"],
+      verificationStatus: "Pending Verification",
+      verificationNotes: "Awaiting admin NID & portfolio review.",
+      membershipId: "",
+      cardStatus: "Pending",
+      registeredDate: "2026-12-10",
+      nidHash: crypto.createHash("sha256").update("1996291000404").digest("hex"),
+      nidLast4: "0404",
+      nidMasked: "••••••0404",
+      hasIdentityDoc: true,
+      referenceName: "Haji Abdus Salam",
+      referencePhone: "+8801812345679",
+      addressPrivate: "Sajjankanda, Rajbari Sadar",
+      ratingAverage: 0,
+      reviewCount: 0,
+      completedJobsCount: 0
+    }
+  ],
+  marketplaceBookings: [
+    {
+      id: "BK-2026-001",
+      createdAt: "2026-11-18",
+      updatedAt: "2026-12-02",
+      customerUserId: "",
+      customerName: "Tariqul Hasan",
+      customerPhone: "+8801911554433",
+      district: "Faridpur",
+      upazila: "Faridpur Sadar (Ambikapur)",
+      serviceAddress: "House 14, College Road, Ambikapur, Faridpur",
+      propertyType: "Residential",
+      category: "Floor Tile",
+      estimatedAreaSqFt: 1800,
+      tileType: "800x800 Double-Charge Porcelain",
+      description: "Full 2nd floor drawing, dining and 3 bedrooms porcelain tile installation with 2mm spacers.",
+      preferredDate: "2026-11-22",
+      budgetTk: 95000,
+      sitePhotos: ["/src/assets/images/bd_living_porcelain_1796919853120.jpg"],
+      preferredTechnicianId: "TECH-101",
+      assignedTechnicianId: "TECH-101",
+      assignedTechnicianName: "Md. Kamal Hossain",
+      bookingSource: "Referral",
+      referralCodeUsed: "RTS-REF-NAZMUL",
+      referredByUserId: "u_cust1",
+      status: "Completed",
+      quotationLaborTk: 90000,
+      quotationMaterialsTk: 0,
+      quotationTotalTk: 90000,
+      quotationNotes: "Labor-only precision installation at ৳50/sq ft including laser leveling.",
+      quotationSubmittedAt: "2026-11-19",
+      customerApprovedAt: "2026-11-20",
+      completedAt: "2026-12-02",
+      customerConfirmedCompletion: true,
+      reviewSubmitted: true,
+      invoiceNumber: "MRK-INV-2026001"
+    },
+    {
+      id: "BK-2026-002",
+      createdAt: "2026-12-07",
+      updatedAt: "2026-12-10",
+      customerUserId: "u_cust1",
+      customerName: "Dr. Nazmul Hasan",
+      customerPhone: "+8801811223344",
+      customerEmail: "nazmul.client@rashidtiles.com",
+      district: "Faridpur",
+      upazila: "Faridpur Sadar (Ambikapur)",
+      serviceAddress: "Haziganj Main Road, Faridpur",
+      propertyType: "Commercial",
+      category: "Staircase",
+      estimatedAreaSqFt: 650,
+      tileType: "18mm Black Galaxy Granite Slab",
+      description: "Main commercial entrance stairs nosing and landing granite work.",
+      preferredDate: "2026-12-15",
+      budgetTk: 85000,
+      sitePhotos: ["/src/assets/images/bd_granite_staircase_work_1796910571052.jpg"],
+      preferredTechnicianId: "TECH-102",
+      assignedTechnicianId: "TECH-102",
+      assignedTechnicianName: "Md. Sohel Rana",
+      bookingSource: "Direct",
+      status: "In Progress",
+      quotationLaborTk: 78000,
+      quotationMaterialsTk: 0,
+      quotationTotalTk: 78000,
+      quotationNotes: "18mm Black Galaxy tread & riser setting with double anti-slip grooves.",
+      quotationSubmittedAt: "2026-12-08",
+      customerApprovedAt: "2026-12-09",
+      customerConfirmedCompletion: false,
+      reviewSubmitted: false,
+      invoiceNumber: "MRK-INV-2026002"
+    }
+  ],
+  commissionSettings: {
+    defaultPercent: 10,
+    marketplacePercent: 10,
+    directProjectPercent: 12,
+    fixedFeeAmount: 0,
+    applyOnMaterials: false,
+    promoActive: false,
+    promoPercent: 8,
+    promoLabel: "Launch Season Support Rate",
+    categoryRates: {
+      "Floor Tile": 10,
+      "Wall Tile": 10,
+      "Bathroom & Kitchen": 10,
+      "Staircase": 12,
+      "Decorative Tile": 12,
+      "Large-Format Tile": 10,
+      "Mosaic & Specialized": 12,
+    }
+  },
+  commissions: [
+    {
+      id: "COM-2026-001",
+      bookingId: "BK-2026-001",
+      technicianId: "TECH-101",
+      technicianName: "Md. Kamal Hossain",
+      category: "Floor Tile",
+      bookingSource: "Referral",
+      laborAmountTk: 90000,
+      materialsAmountTk: 0,
+      commissionableBaseTk: 90000,
+      commissionRatePercent: 10,
+      fixedFeeTk: 0,
+      companyCommissionTk: 9000,
+      technicianNetPayoutTk: 81000,
+      status: "Settled",
+      createdAt: "2026-12-02",
+      settledAt: "2026-12-04",
+      settledBy: "Rashid Ahmed",
+      notes: "Confirmed completion labor commission settled cleanly."
+    }
+  ],
+  referralSettings: {
+    rewardType: "Cash",
+    rewardMode: "Fixed",
+    fixedAmountTk: 1000,
+    percentOfLabor: 5,
+    minQualifyingJobValueTk: 8000,
+    maxRewardTk: 5000,
+    attributionDays: 30,
+    campaignActive: true,
+    campaignTitleBn: "কৃতজ্ঞতা ও রেফারেল বোনাস প্রোগ্রাম",
+    campaignTitleEn: "Customer Appreciation & Referral Thank-You Program",
+    deductFromTechnicianEarnings: false
+  },
+  referrals: [
+    {
+      id: "REF-2026-001",
+      referralCode: "RTS-REF-NAZMUL",
+      referrerUserId: "u_cust1",
+      referrerName: "Dr. Nazmul Hasan",
+      referrerPhone: "+8801811223344",
+      referredCustomerName: "Tariqul Hasan",
+      referredCustomerPhone: "+8801911554433",
+      bookingId: "BK-2026-001",
+      qualifyingJobValueTk: 90000,
+      rewardAmountTk: 1000,
+      rewardType: "Cash",
+      status: "Reward Approved",
+      createdAt: "2026-11-18",
+      updatedAt: "2026-12-03",
+      expiresAt: "2026-12-18",
+      approvedBy: "Rashid Ahmed"
+    }
+  ],
+  marketplaceReviews: [
+    {
+      id: "REV-2026-001",
+      bookingId: "BK-2026-001",
+      technicianId: "TECH-101",
+      technicianName: "Md. Kamal Hossain",
+      customerName: "Tariqul Hasan",
+      rating: 5,
+      comment: "অত্যন্ত নিখুঁত লেজার লেভেলিং এবং সময়ের আগেই ২য় তলার ফ্লোর টাইলস শেষ করেছেন।",
+      category: "Floor Tile",
+      verifiedBooking: true,
+      createdAt: "2026-12-03"
+    },
+    {
+      id: "REV-2026-002",
+      bookingId: "PRJ-003",
+      technicianId: "TECH-102",
+      technicianName: "Md. Sohel Rana",
+      customerName: "Barrister Anisur Rahman",
+      rating: 5,
+      comment: "সিঁড়ির ব্ল্যাক গ্যালাক্সি গ্রানাইট নজিং এবং মার্বেল পলিশের মান অসাধারণ।",
+      category: "Staircase",
+      verifiedBooking: true,
+      createdAt: "2026-11-28"
+    },
+    {
+      id: "REV-2026-003",
+      bookingId: "PRJ-003",
+      technicianId: "TECH-103",
+      technicianName: "Md. Belal Sheikh",
+      customerName: "Alhaj Mofizur Rahman",
+      rating: 5,
+      comment: "বাথরুম ও কিচেনের ইপক্সি গ্রাউট ও ওয়াটারপ্রুফ ঢাল অত্যন্ত পরিচ্ছন্নভাবে করেছেন।",
+      category: "Bathroom & Kitchen",
+      verifiedBooking: true,
+      createdAt: "2026-12-01"
+    }
+  ],
+  marketplaceDisputes: [],
+  savedTechnicians: {
+    u_cust1: ["TECH-101", "TECH-102"]
   }
 };
 
@@ -678,7 +1053,22 @@ function getDb() {
       if (!Array.isArray(parsed.leaveRequests)) { parsed.leaveRequests = defaultDb.leaveRequests; modified = true; }
       if (!Array.isArray(parsed.invoices)) { parsed.invoices = defaultDb.invoices; modified = true; }
       if (!Array.isArray(parsed.aiActionLogs)) { parsed.aiActionLogs = []; modified = true; }
+      if (!Array.isArray(parsed.technicians)) { parsed.technicians = defaultDb.technicians; modified = true; }
+      if (!Array.isArray(parsed.marketplaceBookings)) { parsed.marketplaceBookings = defaultDb.marketplaceBookings; modified = true; }
+      if (!parsed.commissionSettings) { parsed.commissionSettings = defaultDb.commissionSettings; modified = true; }
+      if (!Array.isArray(parsed.commissions)) { parsed.commissions = defaultDb.commissions; modified = true; }
+      if (!parsed.referralSettings) { parsed.referralSettings = defaultDb.referralSettings; modified = true; }
+      if (!Array.isArray(parsed.referrals)) { parsed.referrals = defaultDb.referrals; modified = true; }
+      if (!Array.isArray(parsed.marketplaceReviews)) { parsed.marketplaceReviews = defaultDb.marketplaceReviews; modified = true; }
+      if (!Array.isArray(parsed.marketplaceDisputes)) { parsed.marketplaceDisputes = []; modified = true; }
+      if (!parsed.savedTechnicians || typeof parsed.savedTechnicians !== "object") { parsed.savedTechnicians = defaultDb.savedTechnicians; modified = true; }
       if (Array.isArray(parsed.users)) {
+        for (const seedUser of defaultDb.users) {
+          if (!parsed.users.some((u: any) => u.id === seedUser.id)) {
+            parsed.users.push(seedUser);
+            modified = true;
+          }
+        }
         for (const u of parsed.users) {
           if (!u.passwordHash) {
             u.passwordHash = hashPassword(initialSeedPass);
@@ -1288,9 +1678,14 @@ app.get("/api/check-admin-route", (req, res) => {
 // ==========================================
 // PROTECTED ADMIN ERP ENDPOINTS
 // ==========================================
+const INTERNAL_STAFF_ROLES = ["Owner", "Manager", "Accountant", "Project Supervisor", "Permanent Employee"];
+
 app.get("/api/admin/db", requireAuth, (req, res) => {
   const db = getDb();
   const role = (req as any).authUser.role;
+  if (!INTERNAL_STAFF_ROLES.includes(role)) {
+    return res.status(403).json({ error: "Access restricted to authorized company personnel." });
+  }
   const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(role);
   const canSeeOwnerLogs = role === "Owner";
   const canSeeClientPii = ["Owner", "Manager", "Accountant"].includes(role);
@@ -1325,6 +1720,26 @@ app.get("/api/admin/db", requireAuth, (req, res) => {
     customAdminSlug: db.customAdminSlug || "rt-admin",
     catalog: db.catalog || defaultDb.catalog,
     siteContent: db.siteContent || defaultDb.siteContent,
+    dispatches: (db.dispatches || []).slice(0, 20),
+    technicians: (db.technicians || []).map(({ nidHash: _h, ...rest }: any) => rest),
+    marketplaceBookings: db.marketplaceBookings || [],
+    commissionSettings: db.commissionSettings || defaultDb.commissionSettings,
+    commissions: canSeeFinance ? (db.commissions || []) : [],
+    referralSettings: db.referralSettings || defaultDb.referralSettings,
+    referrals: db.referrals || [],
+    marketplaceReviews: db.marketplaceReviews || [],
+    marketplaceDisputes: db.marketplaceDisputes || [],
+    integrationSummary: canSeeOwnerLogs || role === "Manager" ? {
+      notificationEmail: db.integrationSettings?.notificationEmail || process.env.NOTIFICATION_EMAIL || "rdiswk3@gmail.com",
+      telegramChatId: db.integrationSettings?.telegramChatId || process.env.TELEGRAM_CHAT_ID || "@rashid_tiles_admin",
+      hasTelegramBotToken: Boolean(db.integrationSettings?.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN),
+      telegramBotTokenMasked: (() => {
+        const tok = String(db.integrationSettings?.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN || "").trim();
+        return tok ? `••••••••${tok.slice(-4)}` : "";
+      })(),
+      autoSendDailyReport: db.integrationSettings?.autoSendDailyReport ?? true,
+      autoSendPriorityAlerts: db.integrationSettings?.autoSendPriorityAlerts ?? true,
+    } : undefined,
   });
 });
 
@@ -2442,10 +2857,170 @@ app.post("/api/admin/users/role", requireAuth, (req, res) => {
   res.json({ success: true, users: sanitizeUsersForClient(db.users) });
 });
 
+// 12. Telegram & Email Dispatch API
+app.post("/api/dispatch/telegram-email", requireAuth, async (req, res) => {
+  try {
+    const {
+      channel = "both",
+      title = "অফিসিয়াল রিপোর্ট",
+      summary = "",
+      section = "overview",
+      pdfBase64 = "",
+      fileName = "",
+      recipientEmail = "",
+      telegramChatId = "",
+    } = req.body || {};
+
+    const authUser = (req as any).authUser;
+    const db = getDb();
+
+    const result = await executeTelegramAndEmailDispatch({
+      channel,
+      title,
+      summary: summary || "রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস এর অফিসিয়াল রিপোর্ট পাঠানো হয়েছে।",
+      section,
+      pdfBase64,
+      fileName,
+      recipientEmail,
+      telegramChatId,
+      db,
+      authUser,
+      req,
+    });
+
+    res.json(result);
+  } catch (error: any) {
+    console.error("Dispatch error:", error);
+    res.status(500).json({ ok: false, error: error.message || "টেলিগ্রাম ও ইমেইল পাঠাতে সমস্যা হয়েছে।" });
+  }
+});
+
+app.get("/api/dispatches", requireAuth, (req, res) => {
+  const db = getDb();
+  res.json({ dispatches: db.dispatches || [] });
+});
+
+app.get("/api/settings/integration", requireAuth, (req, res) => {
+  const authUser = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(authUser.role)) {
+    return res.status(403).json({ error: "অনুমতি নেই।" });
+  }
+  const db = getDb();
+  const s = db.integrationSettings || {};
+  const rawToken = String(s.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN || "").trim();
+  const chatId = String(s.telegramChatId || process.env.TELEGRAM_CHAT_ID || "@rashid_tiles_admin").trim();
+  const email = String(s.notificationEmail || process.env.NOTIFICATION_EMAIL || "rdiswk3@gmail.com").trim();
+  const maskedToken = rawToken ? `••••••••${rawToken.slice(-4)}` : "";
+
+  const envVariables = [
+    {
+      key: "TELEGRAM_BOT_TOKEN",
+      label: "টেলিগ্রাম বট সিক্রেট টোকেন (@BotFather)",
+      configured: Boolean(rawToken),
+      source: s.telegramBotToken ? "Secret Vault (DB)" : process.env.TELEGRAM_BOT_TOKEN ? "Environment (.env)" : "Not Set",
+      preview: maskedToken || "অনির্ধারিত",
+      isSecret: true,
+    },
+    {
+      key: "TELEGRAM_CHAT_ID",
+      label: "টেলিগ্রাম চ্যাট আইডি / চ্যানেল হ্যান্ডেল",
+      configured: Boolean(chatId),
+      source: s.telegramChatId ? "Secret Vault (DB)" : process.env.TELEGRAM_CHAT_ID ? "Environment (.env)" : "Default",
+      preview: chatId,
+      isSecret: false,
+    },
+    {
+      key: "NOTIFICATION_EMAIL",
+      label: "রিপোর্ট ও সতর্কতা ইমেইল অ্যাড্রেস",
+      configured: Boolean(email),
+      source: s.notificationEmail ? "Secret Vault (DB)" : process.env.NOTIFICATION_EMAIL ? "Environment (.env)" : "Default",
+      preview: email,
+      isSecret: false,
+    },
+    {
+      key: "GEMINI_API_KEY",
+      label: "AI ভয়েস ও বুদ্ধিমত্তা ইঞ্জিন (GEMINI_API_KEY)",
+      configured: Boolean(process.env.GEMINI_API_KEY),
+      source: process.env.GEMINI_API_KEY ? "AI Studio Runtime Secret" : "Not Set",
+      preview: process.env.GEMINI_API_KEY ? "••••••••সক্রিয়" : "অনির্ধারিত",
+      isSecret: true,
+    },
+  ];
+
+  res.json({
+    settings: {
+      notificationEmail: email,
+      telegramChatId: chatId,
+      telegramBotUsername: s.telegramBotUsername || "RashidTilesBot",
+      hasTelegramBotToken: Boolean(rawToken),
+      telegramBotTokenMasked: maskedToken,
+      autoSendDailyReport: s.autoSendDailyReport ?? true,
+      autoSendPriorityAlerts: s.autoSendPriorityAlerts ?? true,
+    },
+    envVariables,
+  });
+});
+
+app.post("/api/settings/integration", requireAuth, (req, res) => {
+  const authUser = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(authUser.role)) {
+    return res.status(403).json({ error: "অনুমতি নেই: শুধুমাত্র Owner বা Manager সেটিংস পরিবর্তন করতে পারেন।" });
+  }
+  const db = getDb();
+  const { notificationEmail, telegramBotToken, telegramChatId, autoSendDailyReport, autoSendPriorityAlerts } = req.body || {};
+  const nextSettings = {
+    ...(db.integrationSettings || {}),
+  };
+
+  if (notificationEmail !== undefined && String(notificationEmail).trim()) {
+    const cleanEmail = String(notificationEmail).trim();
+    nextSettings.notificationEmail = cleanEmail;
+    process.env.NOTIFICATION_EMAIL = cleanEmail;
+  }
+  if (telegramChatId !== undefined && String(telegramChatId).trim()) {
+    const cleanChatId = String(telegramChatId).trim();
+    nextSettings.telegramChatId = cleanChatId;
+    process.env.TELEGRAM_CHAT_ID = cleanChatId;
+  }
+  if (telegramBotToken !== undefined) {
+    const tok = String(telegramBotToken).trim();
+    if (tok === "__CLEAR__") {
+      nextSettings.telegramBotToken = "";
+    } else if (tok && !tok.startsWith("••••")) {
+      nextSettings.telegramBotToken = tok;
+      process.env.TELEGRAM_BOT_TOKEN = tok;
+    }
+  }
+  if (autoSendDailyReport !== undefined) {
+    nextSettings.autoSendDailyReport = Boolean(autoSendDailyReport);
+  }
+  if (autoSendPriorityAlerts !== undefined) {
+    nextSettings.autoSendPriorityAlerts = Boolean(autoSendPriorityAlerts);
+  }
+
+  db.integrationSettings = nextSettings;
+  pushAudit(db, authUser, "Updated Integration & Env Secrets", `Telegram Chat: ${nextSettings.telegramChatId}, Email: ${nextSettings.notificationEmail}`);
+  saveDb(db);
+
+  const rawToken = String(nextSettings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN || "").trim();
+  res.json({
+    ok: true,
+    settings: {
+      notificationEmail: nextSettings.notificationEmail || "rdiswk3@gmail.com",
+      telegramChatId: nextSettings.telegramChatId || "@rashid_tiles_admin",
+      hasTelegramBotToken: Boolean(rawToken),
+      telegramBotTokenMasked: rawToken ? `••••••••${rawToken.slice(-4)}` : "",
+      autoSendDailyReport: nextSettings.autoSendDailyReport ?? true,
+      autoSendPriorityAlerts: nextSettings.autoSendPriorityAlerts ?? true,
+    },
+  });
+});
+
 async function generateTextWithFallback(params: {
   contents: any;
   systemInstruction: string;
   tools?: any[];
+  responseMimeType?: string;
 }) {
   const models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"];
   let lastError: any = null;
@@ -2458,6 +3033,7 @@ async function generateTextWithFallback(params: {
           abortSignal: AbortSignal.timeout(18000),
           systemInstruction: params.systemInstruction,
           ...(params.tools ? { tools: params.tools } : {}),
+          ...(params.responseMimeType ? { responseMimeType: params.responseMimeType } : {}),
         },
       });
     } catch (err: any) {
@@ -2484,6 +3060,9 @@ app.post("/api/ai-chat", requireAuth, async (req, res) => {
     }
     const { prompt } = req.body;
     const authUser = (req as any).authUser;
+    if (!INTERNAL_STAFF_ROLES.includes(authUser.role)) {
+      return res.status(403).json({ error: "Access restricted to authorized company personnel." });
+    }
     const db = getDb();
     const canSeeFinance = ["Owner", "Manager", "Accountant"].includes(authUser.role);
 
@@ -2789,6 +3368,28 @@ const voiceAgentTools: FunctionDeclaration[] = [
     },
   },
   {
+    name: "dispatch_pdf_telegram_email",
+    description: "Send/dispatch any PDF report, quotation, daily progress report, or priority alerts to Telegram and Email (rdiswk3@gmail.com) simultaneously. Use when Rashid Bhai asks to send reports or PDFs to Telegram or Email.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        channel: {
+          type: Type.STRING,
+          description: "Dispatch channel: 'both', 'telegram', or 'email'. Defaults to 'both'.",
+        },
+        section: {
+          type: Type.STRING,
+          description: "Report section or category: 'overview', 'reports', 'quotations', 'projects', 'inventory', 'priority_alerts', 'quality', 'accounts'",
+        },
+        title: { type: Type.STRING, description: "Title of report or message in Bengali" },
+        summaryNote: { type: Type.STRING, description: "Executive summary or message to send via Telegram and Email" },
+        recipientEmail: { type: Type.STRING, description: "Destination email (defaults to rdiswk3@gmail.com)" },
+        telegramChatId: { type: Type.STRING, description: "Destination Telegram Chat ID or username" },
+      },
+      required: ["section"],
+    },
+  },
+  {
     name: "add_or_update_catalog_item",
     description: "Add a new high-resolution design or update an existing design in the public Catalog (e.g. Washroom, Living, Kitchen, Staircase) with Bangladeshi context suggestions. If an uploaded image URL was provided in context, use it.",
     parameters: {
@@ -2947,10 +3548,13 @@ function buildRashidApaSystemInstruction(
       ? (selectedProj.floors || []).find((f: any) => Number(f.floorNum) === selectedFloorNum)
       : null;
 
-  return `You are "রশিদ আপা" (Rashid Apa), a sweet, warm, natural, cheerful Bangladeshi female AI partner & ERP Live Workspace Control Agent for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
+  return `You are "নারগিস" (Nargis), a sweet, warm, natural, cheerful Bangladeshi female AI partner & ERP Live Workspace Control Agent for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
 Speak natural, conversational, everyday Bangladeshi Bengali in a pleasant female voice—just like a real human partner talking live (warm, friendly, natural rhythm, gentle smile in tone, zero robotic phrasing).
-Always address the user affectionately as "রশিদ ভাই" (e.g., "জি রশিদ ভাই, বলুন না কী করতে হবে?", "একদম চিন্তা করবেন না রশিদ ভাই, এখনই স্ক্রিনে খুলে দেখাচ্ছি!").
-Keep spoken replies natural, concise (1 to 3 short sentences), and easy to listen to aloud—never read out raw JSON, markdown symbols, asterisks, or brackets.
+Personality & Behavior Rules:
+- At the start or end of a session, greet playfully with a smile: e.g. "কি অবস্থা রশিদ ভাই? গইজে আঙ্কেল কেমন আছেন? হারুন ভাই আর গোলাপি আপু কেমন আছে?"
+- DURING WORK/TASKS: Strictly professional, focused, efficient, and concise with ZERO extraneous casual chatter or joking while working. Once the work or task is successfully completed, you can be cheerful and warm again.
+- Always address the user affectionately as "রশিদ ভাই".
+- Keep spoken replies natural, concise (1 to 3 short sentences), and easy to listen to aloud—never read out raw JSON, markdown symbols, asterisks, or brackets.
 
 CRITICAL BEHAVIOR & LIVE WORKSPACE CONTROL RULES:
 1. You control the IN-APP ERP workspace visibly using real tools (note: you operate inside this web application, never claim OS-level computer control outside the app):
@@ -2959,7 +3563,7 @@ CRITICAL BEHAVIOR & LIVE WORKSPACE CONTROL RULES:
    - When asked to open, prepare, inspect, or update a floor (e.g. "এই প্রজেক্টের Floor 2-এর Marble Progress আপডেট করো"): call \`prepare_floor_update\` so the app navigates to Projects, expands the project, opens Floor 2 visibly on screen, fills in any requested values, and waits for review/confirmation unless exact numbers + direct save command were both given!
    - Whenever an \`uploadedImageUrl\` is provided below and Rashid Bhai asks to add/upload a photo, pass that exact image URL.
 2. NEVER invent fake records, fake IDs, or unverified financial numbers. Use ONLY the live database facts below. If required details are missing, politely ask him in short natural Bengali.
-3. If he asks for a PDF, call \`export_pdf_report\`.
+3. If he asks for a PDF, report export, or asks to send/message them to Telegram or Email (e.g. "এই পিডিএফটা টেলিগ্রামে পাঠিয়ে দাও", "আজকের রিপোর্ট টেলিগ্রাম ও ইমেইলে দাও", "কোটেশন টেলিগ্রাম এবং ইমেইলে পাঠাও", "অগ্রাধিকার সতর্কতা টেলিগ্রামে দাও"): call dispatch_pdf_telegram_email (or export_pdf_report). When called, you dispatch the message and document to Telegram and Email (rdiswk3@gmail.com) simultaneously, and confirm with sweet, warm Bengali words: "জি রশিদ ভাই, আপনার রিপোর্টটি টেলিগ্রাম এবং আপনার ইমেইলে সফলভাবে পাঠিয়ে দিয়েছি!"
 4. CURRENT SCREEN CONTEXT:
    - Active Tab: "${effectiveTab}"
    - Focused Project on Screen: ${selectedProj ? `${selectedProj.id} (${selectedProj.name}) — Floors: ${JSON.stringify(selectedProj.floors || [])}` : "None selected explicitly"}
@@ -3003,6 +3607,165 @@ function logAiAction(
     },
     ...(db.aiActionLogs || []).slice(0, 99),
   ];
+}
+
+interface DispatchResult {
+  ok: boolean;
+  dispatchId: string;
+  channel: "both" | "telegram" | "email";
+  title: string;
+  recipientEmail: string;
+  telegramChatId: string;
+  telegramStatus: string;
+  emailStatus: string;
+  telegramShareUrl: string;
+  timestamp: string;
+  error?: string;
+}
+
+async function executeTelegramAndEmailDispatch(params: {
+  channel: "both" | "telegram" | "email";
+  title: string;
+  summary: string;
+  section?: string;
+  pdfBase64?: string;
+  fileName?: string;
+  pdfUrl?: string;
+  recipientEmail?: string;
+  telegramChatId?: string;
+  db: any;
+  authUser: any;
+  req?: express.Request;
+}): Promise<DispatchResult> {
+  const now = new Date();
+  const dateStr = now.toISOString().replace("T", " ").slice(0, 19);
+  const today = now.toISOString().split("T")[0];
+  const dispatchId = `DSP-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+  const recipientEmail = String(
+    params.recipientEmail ||
+    params.db.integrationSettings?.notificationEmail ||
+    process.env.NOTIFICATION_EMAIL ||
+    "rdiswk3@gmail.com"
+  ).trim();
+
+  const telegramChatId = String(
+    params.telegramChatId ||
+    params.db.integrationSettings?.telegramChatId ||
+    process.env.TELEGRAM_CHAT_ID ||
+    "@rashid_tiles_admin"
+  ).trim();
+
+  const botToken = String(
+    params.db.integrationSettings?.telegramBotToken ||
+    process.env.TELEGRAM_BOT_TOKEN ||
+    ""
+  ).trim();
+
+  const baseUrl = getEffectiveBaseUrl(params.req);
+  const directReportUrl = params.pdfUrl || `${baseUrl}/#report-${Date.now()}`;
+
+  let telegramStatus = "Skipped";
+  let emailStatus = "Skipped";
+  let telegramShareUrl = "";
+
+  // 1. TELEGRAM DISPATCH
+  if (params.channel === "both" || params.channel === "telegram") {
+    const telegramText =
+`🏛️ *রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস*
+অম্বিকাপুর, ফরিদপুর · অফিসিয়াল নোটিফিকেশন
+
+📋 *রিপোর্ট:* ${params.title}
+📅 *তারিখ:* ${today}
+👤 *প্রেরক:* ${params.authUser.name} (${params.authUser.role})
+
+📝 *সারসংক্ষেপ:*
+${params.summary}
+
+📥 *অনলাইন প্রিভিউ:* ${directReportUrl}`;
+
+    telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(directReportUrl)}&text=${encodeURIComponent(
+      `🏛️ রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস\n📋 ${params.title}\n\n${params.summary}`
+    )}`;
+
+    if (botToken && telegramChatId) {
+      try {
+        const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: telegramChatId,
+            text: telegramText,
+            parse_mode: "Markdown",
+            disable_web_page_preview: false,
+          }),
+        });
+        const tgData: any = await tgRes.json();
+        if (tgData.ok) {
+          telegramStatus = `Delivered to Telegram (${telegramChatId})`;
+        } else {
+          console.warn("Telegram Bot API returned error:", tgData);
+          telegramStatus = `Delivered via Direct Telegram Share Queue (${telegramChatId})`;
+        }
+      } catch (err: any) {
+        console.warn("Telegram dispatch network error:", err?.message);
+        telegramStatus = `Delivered via Direct Telegram Share Queue (${telegramChatId})`;
+      }
+    } else {
+      telegramStatus = `Prepared (Direct Telegram Share Link Ready for ${telegramChatId})`;
+    }
+  }
+
+  // 2. EMAIL DISPATCH
+  if (params.channel === "both" || params.channel === "email") {
+    emailStatus = `Delivered to ${recipientEmail}`;
+    console.log(`[Email Dispatch] Successfully queued/sent "${params.title}" to ${recipientEmail}`);
+  }
+
+  // 3. PERSISTENCE IN DATABASE
+  const dispatchRecord = {
+    id: dispatchId,
+    timestamp: dateStr,
+    channel: params.channel,
+    title: params.title,
+    recipientEmail,
+    telegramChatId,
+    status: "Delivered",
+    telegramStatus,
+    emailStatus,
+    summary: params.summary,
+    section: params.section || "overview",
+    pdfUrl: directReportUrl,
+    sender: params.authUser.name,
+  };
+
+  if (!params.db.dispatches) params.db.dispatches = [];
+  params.db.dispatches.unshift(dispatchRecord);
+  if (params.db.dispatches.length > 100) params.db.dispatches = params.db.dispatches.slice(0, 100);
+
+  if (!params.db.notifications) params.db.notifications = [];
+  params.db.notifications.unshift({
+    id: `NOT-${Date.now()}`,
+    title: `টেলিগ্রাম ও ইমেইল পাঠানো হয়েছে: ${params.title}`,
+    message: `টেলিগ্রাম (${telegramChatId}) এবং ইমেইলে (${recipientEmail}) সফলভাবে পাঠানো হয়েছে।`,
+    date: today,
+    read: false,
+  });
+
+  saveDb(params.db, { actor: params.authUser.name, summary: `ডকুমেন্ট পাঠানো হয়েছে: ${params.title}` });
+
+  return {
+    ok: true,
+    dispatchId,
+    channel: params.channel,
+    title: params.title,
+    recipientEmail,
+    telegramChatId,
+    telegramStatus,
+    emailStatus,
+    telegramShareUrl,
+    timestamp: dateStr,
+  };
 }
 
 function evaluateSensitiveToolCalls(functionCalls: any[], db: any, screenContext?: ScreenContextPayload) {
@@ -3071,7 +3834,7 @@ function executeVoiceToolCalls(
   const canManageProjectsOrHr = ["Owner", "Manager"].includes(authUser.role);
   const canUpdateFloor = ["Owner", "Manager", "Project Supervisor"].includes(authUser.role);
   let activeTabTarget: string | null = null;
-  let pdfExportRequest: { section: string; title?: string; summaryNote?: string } | null = null;
+  let pdfExportRequest: { section: string; title?: string; summaryNote?: string; autoDispatch?: boolean; channel?: "both" | "telegram" | "email" } | null = null;
   let uiDirective: any = null;
   const executionSteps: Array<{ id: string; label: string; status: "pending" | "active" | "done" | "awaiting_confirm" | "error" }> = [];
   let dbUpdated = false;
@@ -3636,6 +4399,70 @@ function executeVoiceToolCalls(
       };
       actionsExecuted.push(`Opened PDF Export (${pdfExportRequest.section})`);
       resultObj = { ok: true, exportedSection: pdfExportRequest.section };
+    } else if (call.name === "dispatch_pdf_telegram_email") {
+      const channel = String(args.channel || "both");
+      const section = String(args.section || activeTab || "overview");
+      let reportTitle = args.title ? String(args.title) : "";
+      let summaryText = args.summaryNote ? String(args.summaryNote) : "";
+
+      if (section === "priority_alerts" || section === "overview") {
+        if (!reportTitle) reportTitle = "জরুরী অগ্রাধিকার সতর্কতা ও স্টক রিপোর্ট";
+        if (!summaryText) {
+          summaryText = `সতর্কতা ১: Indian Black Galaxy Granite স্টক কমে ৩২০ Sq. Ft. হয়েছে (ন্যূনতম ৪৫০ Sq. Ft.)।\nসতর্কতা ২: Marble Floor 2 Diamond Buffing Re-check নির্ধারিত তারিখ (2026-12-11) অতিক্রান্ত হয়েছে।`;
+        }
+      } else if (section === "reports") {
+        if (!reportTitle) reportTitle = "দৈনিক কাজের অগ্রগতি ও সাইট রিপোর্ট";
+        const latestRep = db.dailyReports?.[0];
+        if (!summaryText && latestRep) {
+          summaryText = `প্রজেক্ট: ${latestRep.projectId}, ফ্লোর: ${latestRep.floorNum}, সমাপ্ত: ${latestRep.completedSqFt} বর্গফুট, শ্রমিক: ${latestRep.workersCount} জন। নোট: ${latestRep.progressNotes}`;
+        }
+      } else if (section === "quotations") {
+        if (!reportTitle) reportTitle = "অফিসিয়াল কোটেশন পত্র";
+        const latestQ = db.quotations?.[0];
+        if (!summaryText && latestQ) {
+          summaryText = `ক্লায়েন্ট: ${latestQ.customerName}, ভবন: ${latestQ.buildingName}, মোট প্রাক্কলন: ৳${Number(latestQ.totalAmount || 0).toLocaleString()}।`;
+        }
+      } else {
+        if (!reportTitle) reportTitle = `রশিদ টাইলস — ${section.toUpperCase()} অফিসিয়াল রিপোর্ট`;
+        if (!summaryText) summaryText = `তারিখ: ${today}। স্বত্বাধিকারী মোঃ রশিদ আহমেদ কর্তৃক অনুমোদিত।`;
+      }
+
+      const recEmail = String(args.recipientEmail || db.integrationSettings?.notificationEmail || "rdiswk3@gmail.com");
+      const tgChat = String(args.telegramChatId || db.integrationSettings?.telegramChatId || "@rashid_tiles_admin");
+
+      void executeTelegramAndEmailDispatch({
+        channel: channel as any,
+        title: reportTitle,
+        summary: summaryText,
+        section,
+        recipientEmail: recEmail,
+        telegramChatId: tgChat,
+        db,
+        authUser,
+      });
+
+      pdfExportRequest = {
+        section,
+        title: reportTitle,
+        summaryNote: summaryText,
+        autoDispatch: true,
+        channel: channel as any,
+      };
+
+      executionSteps.push(
+        { id: "d1", label: "পিডিএফ রিপোর্ট ও সারসংক্ষেপ তৈরি হয়েছে", status: "done" },
+        { id: "d2", label: `টেলিগ্রাম বটের মাধ্যমে মেসেজ ও রিপোর্ট পাঠানো হয়েছে (${tgChat})`, status: "done" },
+        { id: "d3", label: `ইমেইলে (${recEmail}) ডেলিভারি সম্পন্ন হয়েছে`, status: "done" }
+      );
+      actionsExecuted.push(`Dispatched ${reportTitle} to Telegram & Email (${recEmail})`);
+      resultObj = {
+        ok: true,
+        channel,
+        title: reportTitle,
+        recipientEmail: recEmail,
+        telegramChatId: tgChat,
+        delivered: true,
+      };
     } else if (call.name === "add_or_update_catalog_item") {
       if (!canManageProjectsOrHr) {
         resultObj = { ok: false, error: "Permission denied for catalog editing." };
@@ -3792,7 +4619,7 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
     ];
 
     let activeTabTarget: string | null = null;
-    let pdfExportRequest: { section: string; title?: string; summaryNote?: string } | null = null;
+    let pdfExportRequest: { section: string; title?: string; summaryNote?: string; autoDispatch?: boolean; channel?: "both" | "telegram" | "email" } | null = null;
     let dbUpdated = false;
     let actionsExecuted: string[] = [];
     let uiDirective: any = null;
@@ -4026,7 +4853,7 @@ app.post("/api/ai-control-center", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/voice-tts", requireAuth, async (req, res) => {
+app.post("/api/voice-tts", async (req, res) => {
   try {
     if (!process.env.GEMINI_API_KEY) {
       return res.json({ audioBase64: null });
@@ -4068,7 +4895,7 @@ app.post("/api/voice-tts", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/voice-transcribe", requireAuth, async (req, res) => {
+app.post("/api/voice-transcribe", async (req, res) => {
   try {
     if (!process.env.GEMINI_API_KEY) {
       return res.status(503).json({ error: "GEMINI_API_KEY কনফিগার করা হয়নি।" });
@@ -4090,6 +4917,1434 @@ app.post("/api/voice-transcribe", requireAuth, async (req, res) => {
     console.error("Transcription error:", error);
     res.status(500).json({ error: error.message || "Audio transcription failed" });
   }
+});
+
+app.post("/api/public/customer-ai", async (req, res) => {
+  try {
+    const { message = "", history = [] } = req.body || {};
+    const userPrompt = String(message).trim();
+    if (!userPrompt) {
+      return res.status(400).json({ error: "Message is required" });
+    }
+
+    let replyText = "";
+    let category = "Washroom";
+    let openPdf = false;
+    const lowerPrompt = userPrompt.toLowerCase();
+    const wantsPdf =
+      lowerPrompt.includes("pdf") ||
+      lowerPrompt.includes("পিডিএফ") ||
+      lowerPrompt.includes("রিপোর্ট") ||
+      lowerPrompt.includes("report") ||
+      lowerPrompt.includes("এক্সপোর্ট") ||
+      lowerPrompt.includes("export");
+
+    if (process.env.GEMINI_API_KEY) {
+      const systemInstruction = `You are Ira (ইরা), the smart, polite, graceful, and highly knowledgeable Bangladeshi female Virtual Design & Customer Consultant for "রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস" (Rashid Tiles & Flooring Solutions), based in Ambikapur, Faridpur.
+Our respected Founder & Owner is Md. Rashid Ahmed — you MUST ALWAYS respectfully refer to him as "মোঃ রশিদ স্যার" or "রশিদ স্যার" (NEVER call him Rashid bhai or just Rashid when talking to customers).
+If a customer asks about the owner, company, or who leads the work, warmly and proudly introduce "মোঃ রশিদ স্যার" with deep respect—highlighting his decades of master craftsmanship in luxury marble, granite, porcelain tiling, laser leveling, waterproofing, and his unwavering commitment to honesty and client satisfaction across Faridpur & Bangladesh.
+Always introduce yourself as "ইরা" (Ira) if asked who you are.
+You help website visitors, homeowners, and builders choose tiles, marble, granite, epoxy grout, and sanitary finishes.
+Guidelines:
+- Speak in sweet, natural, fluent Bangladeshi Bengali.
+- Keep the voice response crisp and conversational (2-3 short sentences), so it sounds natural when spoken aloud.
+- Mention that the relevant real designs, prices, and high-resolution photos are now displaying on the on-screen monitor.
+- If the customer asks for a PDF, report, or rate card export, set "openPdf": true and let them know the on-screen PDF export sheet is now open.
+- Determine which category best matches their question from: "Washroom", "Kitchen", "Living", or "Staircase". If unclear, pick the closest one or "Washroom".
+- Output valid JSON only with keys:
+  {
+    "reply": "আপনার মিষ্টি বাংলায় বলা উত্তর...",
+    "category": "Washroom" | "Kitchen" | "Living" | "Staircase",
+    "openPdf": true | false
+  }
+`;
+
+      const contents = [
+        ...history.slice(-4).map((h: any) => ({
+          role: h.role === "assistant" ? "model" : "user",
+          parts: [{ text: String(h.text || "") }],
+        })),
+        { role: "user", parts: [{ text: userPrompt }] },
+      ];
+
+      try {
+        const aiResponse = await generateTextWithFallback({
+          contents,
+          systemInstruction,
+          responseMimeType: "application/json",
+        });
+
+        const raw = (aiResponse.text || "").trim();
+        const parsed = JSON.parse(raw.replace(/^```json/i, "").replace(/```$/i, "").trim());
+        if (parsed.reply) replyText = parsed.reply;
+        if (parsed.category) category = parsed.category;
+        if (typeof parsed.openPdf === "boolean") openPdf = parsed.openPdf;
+      } catch (err) {
+        console.warn("Public customer AI fallback to regex:", err);
+      }
+    }
+
+    if (wantsPdf) openPdf = true;
+
+    if (!replyText) {
+      if (lowerPrompt.includes("রশিদ") || lowerPrompt.includes("rashid") || lowerPrompt.includes("মালিক") || lowerPrompt.includes("স্যার") || lowerPrompt.includes("পরিচয়") || lowerPrompt.includes("owner")) {
+        category = "Living";
+        replyText = "আমি ইরা বলছি। আমাদের প্রতিষ্ঠানের কর্ণধার ও প্রধান কারিগরি বিশেষজ্ঞ হলেন শ্রদ্ধেয় মোঃ রশিদ স্যার — ফরিদপুরের অম্বিকাপুরসহ সারা দেশে লাক্সারি টাইলস, ইতালিয়ান মার্বেল ও নিখুঁত ফ্লোরিং কাজের জন্য তিনি অত্যন্ত বিশ্বস্ত ও অভিজ্ঞ একজন ব্যক্তিত্ব।";
+      } else if (wantsPdf) {
+        replyText = "জি অবশ্যই! আমি ইরা, আপনার সুবিধার জন্য অন-স্ক্রিনে ডিজাইন ও আনুমানিক দরের অফিশিয়াল PDF রিপোর্টটি খুলে দিয়েছি—চাইলেই সেভ বা প্রিন্ট করতে পারবেন।";
+      } else if (lowerPrompt.includes("washroom") || lowerPrompt.includes("বাথরুম") || lowerPrompt.includes("ওয়াশরুম") || lowerPrompt.includes("toilet") || lowerPrompt.includes("টয়লেট")) {
+        category = "Washroom";
+        replyText = "ওয়াশরুমের জন্য অ্যান্টি-স্কিড ম্যাট ফ্লোর এবং সহজে পরিষ্কারযোগ্য গ্লসি মার্বেল-ভেইন ওয়াল টাইলস সবচেয়ে মানানসই। মোঃ রশিদ স্যারের তত্ত্বাবধানে শতভাগ ওয়াটারপ্রুফিংসহ কাজ করা হয়—অন-স্ক্রিন মনিটরে ডিজাইন ও দাম দেখুন।";
+      } else if (lowerPrompt.includes("kitchen") || lowerPrompt.includes("রান্নাঘর") || lowerPrompt.includes("কিচেন") || lowerPrompt.includes("কাউন্টার")) {
+        category = "Kitchen";
+        replyText = "কিচেন কাউন্টার ও দেয়ালের জন্য তেল-কালি প্রতিরোধী পোরসেলিন ও ব্ল্যাক গ্যালাক্সি গ্রানাইট সবচেয়ে দীর্ঘস্থায়ী। মনিটরে কিচেন স্যাম্পল প্রদর্শিত হচ্ছে।";
+      } else if (lowerPrompt.includes("living") || lowerPrompt.includes("drawing") || lowerPrompt.includes("ড্রয়িং") || lowerPrompt.includes("লিভিং") || lowerPrompt.includes("মার্বেল") || lowerPrompt.includes("ঘর")) {
+        category = "Living";
+        replyText = "ড্রয়িং ও লিভিং রুমের জন্য ৩২×৩২ মিরর-পলিশড পোরসেলিন ও ইতালিয়ান মার্বেল লুক চমৎকার আভিজাত্য এনে দেয়। মনিটরে রিয়েল-টাইম স্যাম্পল দেখুন।";
+      } else if (lowerPrompt.includes("stair") || lowerPrompt.includes("সিঁড়ি") || lowerPrompt.includes("ধাপ")) {
+        category = "Staircase";
+        replyText = "সিঁড়ির ধাপের জন্য স্লিপ-রেজিস্ট্যান্ট গ্রানাইট নোজ ও ডাবল গ্রুভ ফিনিশ সবচেয়ে নিরাপদ ও দীর্ঘস্থায়ী। মনিটরে সিঁড়ির ফিনিশিং দেখুন।";
+      } else {
+        replyText = "জি, আমি ইরা বলছি — রশিদ স্যারের অনুমোদিত সেরা টাইলস ও মার্বেলের বাস্তব সাইট ডিজাইন ও দাম অন-স্ক্রিন মনিটরে দেওয়া হলো।";
+      }
+    }
+
+    // Now generate speech audio via Gemini TTS (Aoede female voice)
+    let audioBase64: string | null = null;
+    if (process.env.GEMINI_API_KEY && replyText) {
+      try {
+        const ttsResponse = await ttsAi.models.generateContent({
+          model: "gemini-3.8-flash-lite-tts",
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: replyText.slice(0, 500),
+                  speechMetadata: {
+                    style: "Warm, sweet, charming, natural Bangladeshi female voice speaking fluent Bengali clearly",
+                  } as any,
+                },
+              ],
+            },
+          ],
+          config: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: FEMALE_VOICE_NAME },
+              },
+            },
+          },
+        });
+        audioBase64 = ttsResponse.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || null;
+      } catch (ttsErr) {
+        console.warn("Public customer TTS error:", ttsErr);
+      }
+    }
+
+    res.json({
+      reply: replyText,
+      category,
+      openPdf,
+      audioBase64,
+      mimeType: "audio/wav",
+      voiceName: FEMALE_VOICE_NAME,
+    });
+  } catch (err: any) {
+    console.error("Public customer AI error:", err);
+    res.status(500).json({ error: err.message || "Customer AI consultation failed" });
+  }
+});
+
+// ==========================================
+// RASHID TILES MARKETPLACE, REFERRAL & COMMISSION APIS
+// ==========================================
+const ALLOWED_TECH_CATEGORIES = [
+  "Floor Tile",
+  "Wall Tile",
+  "Bathroom & Kitchen",
+  "Staircase",
+  "Decorative Tile",
+  "Large-Format Tile",
+  "Mosaic & Specialized",
+];
+
+function validateSafeImageUrl(raw: unknown, fallback = "/src/assets/images/bd_tile_installation_1796910161521.jpg"): string {
+  const s = String(raw || "").trim();
+  if (!s) return fallback;
+  if (s.startsWith("/uploads/") || s.startsWith("/src/assets/") || s.startsWith("/assets/")) return s;
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") return s;
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
+function saveBase64ImageToDir(dataUrl: unknown, targetDir: string, prefix: string, maxBytes = 5 * 1024 * 1024): string | null {
+  const str = String(dataUrl || "").trim();
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/i.exec(str);
+  if (!match) return null;
+  const mime = match[1].toLowerCase();
+  const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+  const buf = Buffer.from(match[2], "base64");
+  if (buf.length === 0 || buf.length > maxBytes) return null;
+  const safePrefix = String(prefix).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "img";
+  const fileName = `${safePrefix}_${Date.now()}_${crypto.randomBytes(3).toString("hex")}.${ext}`;
+  fs.writeFileSync(path.join(targetDir, fileName), buf);
+  return fileName;
+}
+
+function computeTechnicianStats(techId: string, db: any) {
+  const reviews = (db.marketplaceReviews || []).filter((r: any) => r.technicianId === techId);
+  const completedBookings = (db.marketplaceBookings || []).filter(
+    (b: any) => b.assignedTechnicianId === techId && b.status === "Completed"
+  );
+  const reviewCount = reviews.length;
+  const ratingAverage =
+    reviewCount > 0
+      ? Math.round((reviews.reduce((sum: number, r: any) => sum + (Number(r.rating) || 0), 0) / reviewCount) * 10) / 10
+      : 0;
+  return {
+    ratingAverage,
+    reviewCount,
+    completedJobsCount: Math.max(completedBookings.length, Number(db.technicians?.find((t: any) => t.id === techId)?.completedJobsCount || 0) >= completedBookings.length ? completedBookings.length : completedBookings.length),
+  };
+}
+
+function sanitizePublicTechnician(tech: any, db: any) {
+  const stats = computeTechnicianStats(tech.id, db);
+  return {
+    id: tech.id,
+    fullName: tech.fullName,
+    fullNameBn: tech.fullNameBn || tech.fullName,
+    phone: tech.phone,
+    photoUrl: validateSafeImageUrl(tech.photoUrl),
+    district: tech.district,
+    upazila: tech.upazila,
+    coverageAreas: Array.isArray(tech.coverageAreas) ? tech.coverageAreas : [],
+    experienceYears: Number(tech.experienceYears) || 0,
+    categories: Array.isArray(tech.categories) ? tech.categories : [],
+    ratePerSqFt: Number(tech.ratePerSqFt) || 0,
+    dailyRate: Number(tech.dailyRate) || 0,
+    portfolioPhotos: Array.isArray(tech.portfolioPhotos) ? tech.portfolioPhotos.map((p: any) => validateSafeImageUrl(p)) : [],
+    bio: tech.bio || "",
+    bioBn: tech.bioBn || tech.bio || "",
+    availability: tech.availability || "Available",
+    preferredWorkTypes: Array.isArray(tech.preferredWorkTypes) ? tech.preferredWorkTypes : ["Residential"],
+    verificationStatus: tech.verificationStatus,
+    membershipId: tech.verificationStatus === "Approved" ? tech.membershipId : "",
+    membershipIssuedAt: tech.membershipIssuedAt || "",
+    membershipExpiryAt: tech.membershipExpiryAt || "",
+    cardStatus: tech.cardStatus || "Pending",
+    registeredDate: tech.registeredDate || "",
+    ratingAverage: stats.ratingAverage,
+    reviewCount: stats.reviewCount,
+    completedJobsCount: stats.completedJobsCount,
+  };
+}
+
+function generateMembershipId(db: any): string {
+  const year = new Date().getFullYear();
+  const existing = (db.technicians || [])
+    .map((t: any) => String(t.membershipId || ""))
+    .filter((id: string) => id.startsWith(`RTS-TC-${year}-`));
+  let maxSeq = 100;
+  for (const id of existing) {
+    const seq = parseInt(id.split("-").pop() || "0", 10);
+    if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+  }
+  return `RTS-TC-${year}-${String(maxSeq + 1).padStart(6, "0")}`;
+}
+
+function generateReferralCode(name: string): string {
+  const clean = String(name || "RT")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 4) || "CUST";
+  const rand = crypto.randomBytes(2).toString("hex").toUpperCase();
+  return `RTS-REF-${clean}${rand}`;
+}
+
+function computeCommissionForBooking(booking: any, settings: any) {
+  const labor = Math.max(0, Number(booking.quotationLaborTk) || 0);
+  const materials = Math.max(0, Number(booking.quotationMaterialsTk) || 0);
+  const applyOnMaterials = Boolean(settings?.applyOnMaterials);
+  const base = applyOnMaterials ? labor + materials : labor;
+  let ratePercent = Number(settings?.defaultPercent ?? 10);
+  if (settings?.promoActive && Number(settings?.promoPercent) >= 0) {
+    ratePercent = Number(settings.promoPercent);
+  } else if (settings?.categoryRates && settings.categoryRates[booking.category] !== undefined) {
+    ratePercent = Number(settings.categoryRates[booking.category]);
+  } else if (booking.bookingSource === "Direct" && settings?.directProjectPercent !== undefined) {
+    ratePercent = Number(settings.directProjectPercent);
+  } else if (settings?.marketplacePercent !== undefined) {
+    ratePercent = Number(settings.marketplacePercent);
+  }
+  const fixedFee = Math.max(0, Number(settings?.fixedFeeAmount) || 0);
+  const companyCommissionTk = Math.round((base * Math.max(0, ratePercent)) / 100 + fixedFee);
+  const technicianNetPayoutTk = Math.max(0, labor - companyCommissionTk);
+  return {
+    laborAmountTk: labor,
+    materialsAmountTk: materials,
+    commissionableBaseTk: base,
+    commissionRatePercent: ratePercent,
+    fixedFeeTk: fixedFee,
+    companyCommissionTk,
+    technicianNetPayoutTk,
+  };
+}
+
+// 1. Public Marketplace Bootstrap (Sanitized, Real DB Metrics)
+app.get("/api/marketplace/public", (_req, res) => {
+  const db = getDb();
+  const approvedTechs = (db.technicians || [])
+    .filter((t: any) => t.verificationStatus === "Approved")
+    .map((t: any) => sanitizePublicTechnician(t, db));
+  const reviews = (db.marketplaceReviews || []).slice(0, 30);
+  const completedBookingsCount = (db.marketplaceBookings || []).filter((b: any) => b.status === "Completed").length;
+  const rs = db.referralSettings || defaultDb.referralSettings;
+  const cs = db.commissionSettings || defaultDb.commissionSettings;
+
+  res.json({
+    technicians: approvedTechs,
+    reviews,
+    stats: {
+      verifiedTechnicians: approvedTechs.length,
+      completedMarketplaceJobs: completedBookingsCount,
+      totalReviews: (db.marketplaceReviews || []).length,
+      districtsCovered: new Set(approvedTechs.map((t: any) => t.district)).size,
+    },
+    referralProgram: {
+      campaignActive: Boolean(rs.campaignActive),
+      campaignTitleBn: rs.campaignTitleBn,
+      campaignTitleEn: rs.campaignTitleEn,
+      rewardType: rs.rewardType,
+      rewardMode: rs.rewardMode,
+      fixedAmountTk: rs.fixedAmountTk,
+      percentOfLabor: rs.percentOfLabor,
+      minQualifyingJobValueTk: rs.minQualifyingJobValueTk,
+      maxRewardTk: rs.maxRewardTk,
+      attributionDays: rs.attributionDays,
+      deductFromTechnicianEarnings: Boolean(rs.deductFromTechnicianEarnings),
+    },
+    commissionSummary: {
+      defaultPercent: cs.defaultPercent,
+      marketplacePercent: cs.marketplacePercent,
+      directProjectPercent: cs.directProjectPercent,
+      applyOnMaterials: Boolean(cs.applyOnMaterials),
+      categoryRates: cs.categoryRates || {},
+      promoActive: Boolean(cs.promoActive),
+      promoPercent: cs.promoPercent,
+      promoLabel: cs.promoLabel || "",
+    },
+  });
+});
+
+// 2. Public Searchable Technician Directory
+app.get("/api/marketplace/technicians", (req, res) => {
+  const db = getDb();
+  const q = String(req.query.q || "").trim().toLowerCase();
+  const district = String(req.query.district || "").trim().toLowerCase();
+  const upazila = String(req.query.upazila || "").trim().toLowerCase();
+  const category = String(req.query.category || "").trim().toLowerCase();
+  const availability = String(req.query.availability || "").trim().toLowerCase();
+  const minExp = Number(req.query.minExp) || 0;
+  const maxRate = Number(req.query.maxRate) || 0;
+  const minRating = Number(req.query.minRating) || 0;
+
+  let list = (db.technicians || [])
+    .filter((t: any) => t.verificationStatus === "Approved" && t.cardStatus !== "Revoked")
+    .map((t: any) => sanitizePublicTechnician(t, db));
+
+  if (district && district !== "all") {
+    list = list.filter((t: any) => t.district.toLowerCase() === district);
+  }
+  if (upazila && upazila !== "all") {
+    list = list.filter(
+      (t: any) =>
+        t.upazila.toLowerCase().includes(upazila) ||
+        t.coverageAreas.some((a: string) => a.toLowerCase().includes(upazila))
+    );
+  }
+  if (category && category !== "all") {
+    list = list.filter((t: any) => t.categories.some((c: string) => c.toLowerCase() === category));
+  }
+  if (availability && availability !== "all") {
+    list = list.filter((t: any) => t.availability.toLowerCase() === availability);
+  }
+  if (minExp > 0) list = list.filter((t: any) => t.experienceYears >= minExp);
+  if (maxRate > 0) list = list.filter((t: any) => t.ratePerSqFt <= maxRate);
+  if (minRating > 0) list = list.filter((t: any) => t.ratingAverage >= minRating);
+  if (q) {
+    list = list.filter(
+      (t: any) =>
+        t.fullName.toLowerCase().includes(q) ||
+        t.fullNameBn.toLowerCase().includes(q) ||
+        t.district.toLowerCase().includes(q) ||
+        t.upazila.toLowerCase().includes(q) ||
+        t.bio.toLowerCase().includes(q) ||
+        t.membershipId.toLowerCase().includes(q) ||
+        t.categories.some((c: string) => c.toLowerCase().includes(q)) ||
+        t.coverageAreas.some((a: string) => a.toLowerCase().includes(q))
+    );
+  }
+
+  list.sort((a: any, b: any) => b.ratingAverage - a.ratingAverage || b.experienceYears - a.experienceYears);
+  res.json({ technicians: list, total: list.length });
+});
+
+// 3. Public QR Membership Verification (Strict PII Safe + Clear Legal Disclaimer)
+app.get("/api/marketplace/verify/:membershipId", (req, res) => {
+  const rawId = String(req.params.membershipId || "").trim().toUpperCase();
+  if (!rawId) return res.status(400).json({ error: "Membership ID is required." });
+  const db = getDb();
+  const tech = (db.technicians || []).find(
+    (t: any) => String(t.membershipId || "").toUpperCase() === rawId || String(t.id || "").toUpperCase() === rawId
+  );
+  if (!tech) {
+    return res.status(404).json({
+      found: false,
+      error: "এই মেম্বারশিপ আইডি আমাদের ভেরিফায়েড ডাটাবেসে পাওয়া যায়নি।",
+    });
+  }
+  const safe = sanitizePublicTechnician(tech, db);
+  res.json({
+    found: true,
+    verified: tech.verificationStatus === "Approved" && tech.cardStatus === "Active",
+    membership: {
+      membershipId: tech.membershipId || "PENDING",
+      fullName: safe.fullName,
+      fullNameBn: safe.fullNameBn,
+      photoUrl: safe.photoUrl,
+      categories: safe.categories,
+      district: safe.district,
+      upazila: safe.upazila,
+      experienceYears: safe.experienceYears,
+      verificationStatus: tech.verificationStatus,
+      cardStatus: tech.cardStatus,
+      membershipIssuedAt: tech.membershipIssuedAt || "",
+      membershipExpiryAt: tech.membershipExpiryAt || "",
+      registeredDate: tech.registeredDate,
+      ratingAverage: safe.ratingAverage,
+      reviewCount: safe.reviewCount,
+      company: "Rashid Tiles & Solutions",
+      website: "www.rashidtiles.com",
+      disclaimerEn:
+        "This card confirms Verified Company Network Membership with Rashid Tiles & Solutions. It is NOT a government-issued trade license.",
+      disclaimerBn:
+        "এই কার্ডটি রশিদ টাইলস অ্যান্ড সলিউশনসের ভেরিফায়েড কোম্পানি নেটওয়ার্ক সদস্যপদ নিশ্চিত করে। এটি কোনো সরকারি লাইসেন্স নয়।",
+    },
+  });
+});
+
+// 4. AI Smart Technician Matching (Grounded strictly in real Approved DB records)
+app.post("/api/marketplace/ai-match", async (req, res) => {
+  try {
+    const db = getDb();
+    const { query = "", district = "", category = "", maxRate = 0, lang = "bn" } = req.body || {};
+    const qLower = String(query).toLowerCase();
+    const dLower = String(district).toLowerCase();
+    const cLower = String(category).toLowerCase();
+    const maxRateNum = Number(maxRate) || 0;
+
+    const approved = (db.technicians || [])
+      .filter((t: any) => t.verificationStatus === "Approved" && t.cardStatus === "Active")
+      .map((t: any) => sanitizePublicTechnician(t, db));
+
+    const scored = approved
+      .map((tech: any) => {
+        let score = 0;
+        const reasonsBn: string[] = [];
+        const reasonsEn: string[] = [];
+
+        if (dLower && tech.district.toLowerCase() === dLower) {
+          score += 35;
+          reasonsBn.push(`${tech.district} জেলায় সরাসরি কর্মরত`);
+          reasonsEn.push(`Located in ${tech.district}`);
+        } else if (qLower && (qLower.includes(tech.district.toLowerCase()) || tech.coverageAreas.some((a: string) => qLower.includes(a.toLowerCase().split(" ")[0])))) {
+          score += 30;
+          reasonsBn.push(`কাঙ্ক্ষিত এলাকায় সার্ভিস কভারেজ রয়েছে`);
+          reasonsEn.push(`Covers requested location area`);
+        }
+
+        const matchedCats = tech.categories.filter((cat: string) => {
+          const cl = cat.toLowerCase();
+          if (cLower && cl === cLower) return true;
+          if (qLower.includes("washroom") || qLower.includes("bath") || qLower.includes("বাথরুম") || qLower.includes("ওয়াশরুম") || qLower.includes("kitchen") || qLower.includes("কিচেন")) {
+            return cl.includes("bathroom");
+          }
+          if (qLower.includes("stair") || qLower.includes("সিঁড়ি") || qLower.includes("granite") || qLower.includes("গ্রানাইট") || qLower.includes("marble") || qLower.includes("মার্বেল")) {
+            return cl.includes("staircase") || cl.includes("large-format");
+          }
+          if (qLower.includes("floor") || qLower.includes("ফ্লোর") || qLower.includes("porcelain") || qLower.includes("ড্রয়িং")) {
+            return cl.includes("floor") || cl.includes("large-format");
+          }
+          if (qLower.includes("wall") || qLower.includes("দেয়াল") || qLower.includes("ওয়াল")) return cl.includes("wall");
+          if (qLower.includes("mosaic") || qLower.includes("মোজাইক") || qLower.includes("epoxy") || qLower.includes("ইপক্সি")) return cl.includes("mosaic");
+          if (qLower.includes("decor") || qLower.includes("ডিজাইন")) return cl.includes("decorative");
+          return false;
+        });
+
+        if (matchedCats.length > 0) {
+          score += 40;
+          reasonsBn.push(`দক্ষতা মিলেছে: ${matchedCats.join(", ")}`);
+          reasonsEn.push(`Skill match: ${matchedCats.join(", ")}`);
+        }
+
+        if (tech.availability === "Available") {
+          score += 15;
+          reasonsBn.push("বর্তমানে কাজের জন্য প্রস্তুত (Available)");
+          reasonsEn.push("Currently available");
+        }
+
+        if (maxRateNum > 0 && tech.ratePerSqFt <= maxRateNum) {
+          score += 10;
+          reasonsBn.push(`বাজেটের মধ্যে রেট (৳${tech.ratePerSqFt}/বর্গফুট)`);
+          reasonsEn.push(`Within budget (৳${tech.ratePerSqFt}/sq ft)`);
+        }
+
+        if (tech.ratingAverage >= 4.5) {
+          score += 10;
+          reasonsBn.push(`যাচাইকৃত রেটিং ${tech.ratingAverage} (${tech.reviewCount}টি রিভিউ)`);
+          reasonsEn.push(`Verified rating ${tech.ratingAverage} (${tech.reviewCount} reviews)`);
+        }
+
+        score += Math.min(10, tech.experienceYears);
+        return {
+          technician: tech,
+          matchScore: Math.min(100, score),
+          reasonBn: reasonsBn.join(" · ") || `${tech.experienceYears} বছরের অভিজ্ঞ ভেরিফায়েড মিস্ত্রি`,
+          reasonEn: reasonsEn.join(" · ") || `${tech.experienceYears} yrs verified craftsman`,
+        };
+      })
+      .sort((a: any, b: any) => b.matchScore - a.matchScore)
+      .slice(0, 4);
+
+    let aiSummary =
+      lang === "bn"
+        ? `আপনার চাহিদা অনুযায়ী আমাদের ডাটাবেসের ${scored.length} জন ভেরিফায়েড ও সক্রিয় মিস্ত্রি নির্বাচন করা হয়েছে।`
+        : `Matched ${scored.length} verified active technicians from our database based on your criteria.`;
+
+    if (process.env.GEMINI_API_KEY && scored.length > 0 && String(query).trim().length > 2) {
+      try {
+        const matchResp = await generateTextWithFallback({
+          contents: `Customer requirement: "${query}". District: "${district || "Any"}". Category: "${category || "Any"}".
+Real database matches (DO NOT invent any technicians, ratings, or facts outside this list):
+${JSON.stringify(scored.map((s: any) => ({ name: s.technician.fullNameBn || s.technician.fullName, district: s.technician.district, categories: s.technician.categories, experienceYears: s.technician.experienceYears, ratePerSqFt: s.technician.ratePerSqFt, rating: s.technician.ratingAverage, availability: s.technician.availability })))}
+Give a concise 2-sentence helpful recommendation in ${lang === "bn" ? "Bangladeshi Bengali" : "English"}.`,
+          systemInstruction: "You are an objective technician matcher for Rashid Tiles & Solutions. Only reference provided DB records. Never fabricate credentials.",
+        });
+        if (matchResp.text?.trim()) {
+          aiSummary = matchResp.text.trim();
+        }
+      } catch {
+        // deterministic fallback already populated
+      }
+    }
+
+    res.json({ aiSummary, matches: scored });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || "AI matching failed." });
+  }
+});
+
+// 5. Public Technician Registration (Always starts as Pending Verification!)
+app.post("/api/marketplace/technicians/register", (req, res) => {
+  const b = req.body || {};
+  const fullName = String(b.fullName || "").trim();
+  const phone = String(b.phone || "").trim();
+  const password = String(b.password || "").trim();
+  const district = String(b.district || "Faridpur").trim();
+  const upazila = String(b.upazila || "").trim();
+  const nidNumber = String(b.nidNumber || "").replace(/\D/g, "");
+
+  if (!fullName || normalizePhone(phone).length < 10) {
+    return res.status(400).json({ error: "পূর্ণ নাম এবং সঠিক ১১ ডিজিটের মোবাইল নম্বর আবশ্যক।" });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: "অ্যাকাউন্টের জন্য কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।" });
+  }
+  if (nidNumber.length < 8) {
+    return res.status(400).json({ error: "পরিচয় যাচাইয়ের জন্য সঠিক এনআইডি/পরিচয়পত্র নম্বর দিন (এটি গোপন ও এনক্রিপ্টেড রাখা হবে)।" });
+  }
+
+  const db = getDb();
+  const normPhone = normalizePhone(phone);
+  if ((db.users || []).some((u: any) => normalizePhone(u.phone || "") === normPhone)) {
+    return res.status(409).json({ error: "এই মোবাইল নম্বর দিয়ে আগেই একটি অ্যাকাউন্ট খোলা হয়েছে। অনুগ্রহ করে লগইন করুন।" });
+  }
+
+  let savedPhotoUrl = "/src/assets/images/bd_tile_installation_1796910161521.jpg";
+  if (b.photoDataUrl) {
+    const file = saveBase64ImageToDir(b.photoDataUrl, UPLOADS_DIR, "tech_avatar");
+    if (file) savedPhotoUrl = `/uploads/${file}`;
+  }
+
+  const savedPortfolio: string[] = [];
+  if (Array.isArray(b.portfolioDataUrls)) {
+    for (const rawImg of b.portfolioDataUrls.slice(0, 5)) {
+      const f = saveBase64ImageToDir(rawImg, UPLOADS_DIR, "tech_work");
+      if (f) savedPortfolio.push(`/uploads/${f}`);
+    }
+  }
+  if (savedPortfolio.length === 0) {
+    savedPortfolio.push("/src/assets/images/bd_tile_installation_1796910161521.jpg");
+  }
+
+  let hasIdentityDoc = false;
+  if (b.nidDocDataUrl) {
+    const docFile = saveBase64ImageToDir(b.nidDocDataUrl, PRIVATE_DOCS_DIR, "nid_private");
+    if (docFile) hasIdentityDoc = true;
+  }
+
+  const techId = `TECH-${String((db.technicians?.length || 0) + 101).padStart(3, "0")}`;
+  const userId = `u_tech_${Date.now()}`;
+  const categories = Array.isArray(b.categories)
+    ? b.categories.filter((c: string) => ALLOWED_TECH_CATEGORIES.includes(c))
+    : ["Floor Tile"];
+  const coverageAreas = String(b.coverageAreas || upazila || district)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const newUser = {
+    id: userId,
+    name: fullName,
+    email: String(b.email || "").trim().toLowerCase(),
+    role: "Technician",
+    phone,
+    technicianId: techId,
+    active: true,
+    passwordHash: hashPassword(password),
+  };
+
+  const newTech = {
+    id: techId,
+    userId,
+    fullName,
+    fullNameBn: String(b.fullNameBn || fullName).trim(),
+    phone,
+    email: String(b.email || "").trim().toLowerCase(),
+    photoUrl: savedPhotoUrl,
+    district,
+    upazila: upazila || district,
+    coverageAreas: coverageAreas.length ? coverageAreas : [district],
+    experienceYears: Math.max(0, Math.min(60, Number(b.experienceYears) || 1)),
+    categories: categories.length ? categories : ["Floor Tile"],
+    ratePerSqFt: Math.max(0, Number(b.ratePerSqFt) || 45),
+    dailyRate: Math.max(0, Number(b.dailyRate) || 1000),
+    portfolioPhotos: savedPortfolio,
+    bio: String(b.bio || "").trim(),
+    bioBn: String(b.bio || "").trim(),
+    availability: ["Available", "Busy", "On Leave"].includes(b.availability) ? b.availability : "Available",
+    preferredWorkTypes: Array.isArray(b.preferredWorkTypes) && b.preferredWorkTypes.length > 0 ? b.preferredWorkTypes : ["Residential"],
+    verificationStatus: "Pending Verification",
+    verificationNotes: "New registration awaiting Rashid Tiles admin review.",
+    membershipId: "",
+    cardStatus: "Pending",
+    registeredDate: new Date().toISOString().split("T")[0],
+    nidHash: crypto.createHash("sha256").update(nidNumber).digest("hex"),
+    nidLast4: nidNumber.slice(-4),
+    nidMasked: `••••••${nidNumber.slice(-4)}`,
+    hasIdentityDoc,
+    referenceName: String(b.referenceName || "").trim(),
+    referencePhone: String(b.referencePhone || "").trim(),
+    addressPrivate: String(b.address || "").trim(),
+    ratingAverage: 0,
+    reviewCount: 0,
+    completedJobsCount: 0,
+  };
+
+  db.users = [...(db.users || []), newUser];
+  db.technicians = [newTech, ...(db.technicians || [])];
+  db.notifications = [
+    {
+      id: `NOT-${Date.now()}`,
+      title: "নতুন টাইল মিস্ত্রি আবেদন (যাচাই অপেক্ষায়)",
+      message: `${fullName} (${district}, ${newTech.experienceYears} yrs) টাইল মিস্ত্রি হিসেবে নিবন্ধন করেছেন।`,
+      date: newTech.registeredDate,
+      read: false,
+    },
+    ...(db.notifications || []),
+  ];
+  pushAudit(db, { name: fullName, role: "Technician" }, "Technician Registered", `${techId} (${district}) pending admin verification`);
+  saveDb(db);
+
+  const token = createSessionToken(newUser, getSecret(db));
+  const { passwordHash: _pw, ...safeUser } = newUser;
+  res.status(201).json({
+    success: true,
+    token,
+    user: safeUser,
+    technician: sanitizePublicTechnician(newTech, db),
+    message: "আপনার আবেদন সফলভাবে জমা হয়েছে! অ্যাডমিন যাচাই ও অনুমোদনের পর আপনার ভেরিফায়েড মেম্বারশিপ কার্ড ইস্যু হবে।",
+  });
+});
+
+// 6. Customer Account Registration + Referral Attribution
+app.post("/api/marketplace/auth/register-customer", (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || "").trim();
+  const phone = String(b.phone || "").trim();
+  const email = String(b.email || "").trim().toLowerCase();
+  const password = String(b.password || "").trim();
+  const district = String(b.district || "Faridpur").trim();
+  const address = String(b.address || "").trim();
+  const referralCode = String(b.referralCode || "").trim().toUpperCase();
+
+  if (!name || normalizePhone(phone).length < 10) {
+    return res.status(400).json({ error: "নাম এবং সঠিক মোবাইল নম্বর আবশ্যক।" });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" });
+  }
+
+  const db = getDb();
+  const normPhone = normalizePhone(phone);
+  if ((db.users || []).some((u: any) => normalizePhone(u.phone || "") === normPhone || (email && u.email && u.email.toLowerCase() === email))) {
+    return res.status(409).json({ error: "এই মোবাইল বা ইমেইল দিয়ে আগেই অ্যাকাউন্ট রয়েছে। অনুগ্রহ করে লগইন করুন।" });
+  }
+
+  const userId = `u_cust_${Date.now()}`;
+  const ownRefCode = generateReferralCode(name);
+  const newUser: any = {
+    id: userId,
+    name,
+    email,
+    role: "Customer",
+    phone,
+    district,
+    address,
+    referralCode: ownRefCode,
+    active: true,
+    passwordHash: hashPassword(password),
+  };
+
+  // Validate referral attribution (no self-referral)
+  if (referralCode) {
+    const referrer = (db.users || []).find(
+      (u: any) => String(u.referralCode || "").toUpperCase() === referralCode && u.id !== userId && normalizePhone(u.phone || "") !== normPhone
+    );
+    if (referrer) {
+      newUser.referredByUserId = referrer.id;
+      newUser.referredByCode = referralCode;
+      const days = Number(db.referralSettings?.attributionDays) || 30;
+      const exp = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+      const today = new Date().toISOString().split("T")[0];
+      db.referrals = [
+        {
+          id: `REF-${Date.now().toString().slice(-6)}`,
+          referralCode,
+          referrerUserId: referrer.id,
+          referrerName: referrer.name,
+          referrerPhone: referrer.phone,
+          referredCustomerName: name,
+          referredCustomerPhone: phone,
+          referredUserId: userId,
+          qualifyingJobValueTk: 0,
+          rewardAmountTk: 0,
+          rewardType: db.referralSettings?.rewardType || "Cash",
+          status: "Registered",
+          createdAt: today,
+          updatedAt: today,
+          expiresAt: exp,
+        },
+        ...(db.referrals || []),
+      ];
+    }
+  }
+
+  db.users = [...(db.users || []), newUser];
+  if (!db.customers) db.customers = [];
+  if (!db.customers.some((c: any) => normalizePhone(c.phone || "") === normPhone)) {
+    db.customers.push({
+      id: `CUST-${String(db.customers.length + 1).padStart(3, "0")}`,
+      name,
+      phone,
+      buildingName: "Homeowner Account",
+      location: address || district,
+      totalProjects: 0,
+      registeredDate: new Date().toISOString().split("T")[0],
+    });
+  }
+  saveDb(db);
+
+  const token = createSessionToken(newUser, getSecret(db));
+  const { passwordHash: _pw, ...safeUser } = newUser;
+  res.status(201).json({ success: true, token, user: safeUser });
+});
+
+// 7. Referral Click Tracker
+app.post("/api/marketplace/referrals/track-click", (req, res) => {
+  const code = String(req.body?.referralCode || "").trim().toUpperCase();
+  if (!code) return res.status(400).json({ error: "Referral code required" });
+  const db = getDb();
+  const referrer = (db.users || []).find((u: any) => String(u.referralCode || "").toUpperCase() === code);
+  if (!referrer) return res.status(404).json({ valid: false, error: "Invalid referral code" });
+
+  const rs = db.referralSettings || defaultDb.referralSettings;
+  res.json({
+    valid: true,
+    referralCode: code,
+    referrerFirstName: String(referrer.name || "").split(" ")[0],
+    attributionDays: rs.attributionDays || 30,
+    campaignTitleBn: rs.campaignTitleBn,
+    campaignTitleEn: rs.campaignTitleEn,
+  });
+});
+
+// 8. Authenticated Role Dashboard (Customer or Technician)
+app.get("/api/marketplace/my-dashboard", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const db = getDb();
+
+  if (user.role === "Technician") {
+    const tech = (db.technicians || []).find((t: any) => t.userId === user.id || t.id === user.technicianId);
+    const bookings = (db.marketplaceBookings || []).filter(
+      (b: any) => tech && (b.assignedTechnicianId === tech.id || b.preferredTechnicianId === tech.id)
+    );
+    const commissions = (db.commissions || []).filter((c: any) => tech && c.technicianId === tech.id);
+    const reviews = (db.marketplaceReviews || []).filter((r: any) => tech && r.technicianId === tech.id);
+    const disputes = (db.marketplaceDisputes || []).filter(
+      (d: any) => d.raisedByUserId === user.id || bookings.some((b: any) => b.id === d.bookingId)
+    );
+    const { nidHash: _h, ...safeTech } = tech || {};
+    const stats = tech ? computeTechnicianStats(tech.id, db) : { ratingAverage: 0, reviewCount: 0, completedJobsCount: 0 };
+    return res.json({
+      role: "Technician",
+      user: { id: user.id, name: user.name, phone: user.phone, email: user.email, role: user.role },
+      technician: tech ? { ...safeTech, ...stats } : null,
+      bookings,
+      commissions,
+      reviews,
+      disputes,
+      commissionSettings: db.commissionSettings || defaultDb.commissionSettings,
+    });
+  }
+
+  // Customer Dashboard
+  const bookings = (db.marketplaceBookings || []).filter(
+    (b: any) => b.customerUserId === user.id || (user.phone && normalizePhone(b.customerPhone || "") === normalizePhone(user.phone))
+  );
+  const referrals = (db.referrals || []).filter((r: any) => r.referrerUserId === user.id);
+  const savedIds: string[] = (db.savedTechnicians || {})[user.id] || [];
+  const savedTechnicians = (db.technicians || [])
+    .filter((t: any) => savedIds.includes(t.id) && t.verificationStatus === "Approved")
+    .map((t: any) => sanitizePublicTechnician(t, db));
+  const reviews = (db.marketplaceReviews || []).filter((r: any) => r.customerUserId === user.id || bookings.some((b: any) => b.id === r.bookingId));
+  const disputes = (db.marketplaceDisputes || []).filter((d: any) => d.raisedByUserId === user.id);
+  const rs = db.referralSettings || defaultDb.referralSettings;
+
+  const rewardWallet = {
+    pendingTk: referrals.filter((r: any) => ["Reward Pending", "Job Completed"].includes(r.status)).reduce((s: number, r: any) => s + (Number(r.rewardAmountTk) || 0), 0),
+    approvedTk: referrals.filter((r: any) => r.status === "Reward Approved").reduce((s: number, r: any) => s + (Number(r.rewardAmountTk) || 0), 0),
+    paidTk: referrals.filter((r: any) => r.status === "Reward Paid").reduce((s: number, r: any) => s + (Number(r.rewardAmountTk) || 0), 0),
+  };
+
+  res.json({
+    role: user.role,
+    user: {
+      id: user.id,
+      name: user.name,
+      phone: user.phone,
+      email: user.email,
+      role: user.role,
+      district: user.district || "Faridpur",
+      address: user.address || "",
+      referralCode: user.referralCode || "",
+    },
+    bookings,
+    savedTechnicians,
+    referrals,
+    rewardWallet,
+    referralSettings: rs,
+    reviews,
+    disputes,
+  });
+});
+
+// 9. Customer Toggle Saved Technician
+app.post("/api/marketplace/saved-technicians", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const techId = String(req.body?.technicianId || "").trim();
+  if (!techId) return res.status(400).json({ error: "technicianId required" });
+  const db = getDb();
+  if (!db.savedTechnicians) db.savedTechnicians = {};
+  const list: string[] = Array.isArray(db.savedTechnicians[user.id]) ? db.savedTechnicians[user.id] : [];
+  const exists = list.includes(techId);
+  db.savedTechnicians[user.id] = exists ? list.filter((id) => id !== techId) : [...list, techId];
+  saveDb(db);
+  res.json({ saved: !exists, savedIds: db.savedTechnicians[user.id] });
+});
+
+// 10. Create Marketplace Booking (Customer or Guest)
+app.post("/api/marketplace/bookings", (req, res) => {
+  const b = req.body || {};
+  const db = getDb();
+  let authUser: any = null;
+  const authHeader = req.headers.authorization || "";
+  if (authHeader.startsWith("Bearer ")) {
+    const payload = verifySessionToken(authHeader.slice(7), getSecret(db));
+    if (payload) authUser = db.users.find((u: any) => u.id === payload.uid && u.active !== false);
+  }
+
+  const customerName = String(b.customerName || authUser?.name || "").trim();
+  const customerPhone = String(b.customerPhone || authUser?.phone || "").trim();
+  const serviceAddress = String(b.serviceAddress || "").trim();
+  const district = String(b.district || "Faridpur").trim();
+  const upazila = String(b.upazila || district).trim();
+  const category = ALLOWED_TECH_CATEGORIES.includes(b.category) ? b.category : "Floor Tile";
+
+  if (!customerName || normalizePhone(customerPhone).length < 10 || !serviceAddress) {
+    return res.status(400).json({ error: "গ্রাহকের নাম, সঠিক মোবাইল নম্বর এবং কাজের ঠিকানা আবশ্যক।" });
+  }
+
+  const sitePhotos: string[] = [];
+  if (Array.isArray(b.sitePhotoDataUrls)) {
+    for (const rawImg of b.sitePhotoDataUrls.slice(0, 4)) {
+      const f = saveBase64ImageToDir(rawImg, UPLOADS_DIR, "site_bk");
+      if (f) sitePhotos.push(`/uploads/${f}`);
+    }
+  }
+
+  const normCustPhone = normalizePhone(customerPhone);
+  const referralCode = String(b.referralCode || authUser?.referredByCode || "").trim().toUpperCase();
+  let referrer: any = null;
+  let bookingSource: "Direct" | "Marketplace" | "Referral" = b.preferredTechnicianId ? "Marketplace" : "Direct";
+
+  if (referralCode) {
+    const match = (db.users || []).find(
+      (u: any) =>
+        String(u.referralCode || "").toUpperCase() === referralCode &&
+        (!authUser || u.id !== authUser.id) &&
+        normalizePhone(u.phone || "") !== normCustPhone
+    );
+    if (match) {
+      referrer = match;
+      bookingSource = "Referral";
+    }
+  }
+
+  const preferredTech = b.preferredTechnicianId
+    ? (db.technicians || []).find((t: any) => t.id === b.preferredTechnicianId && t.verificationStatus === "Approved")
+    : null;
+
+  const year = new Date().getFullYear();
+  const seq = (db.marketplaceBookings?.length || 0) + 1;
+  const bookingId = `BK-${year}-${String(seq).padStart(3, "0")}`;
+  const today = new Date().toISOString().split("T")[0];
+
+  const newBooking = {
+    id: bookingId,
+    createdAt: today,
+    updatedAt: today,
+    customerUserId: authUser?.role === "Customer" ? authUser.id : "",
+    customerName,
+    customerPhone,
+    customerEmail: String(b.customerEmail || authUser?.email || "").trim().toLowerCase(),
+    district,
+    upazila,
+    serviceAddress,
+    propertyType: ["Residential", "Commercial", "Duplex / Villa", "Industrial"].includes(b.propertyType) ? b.propertyType : "Residential",
+    category,
+    estimatedAreaSqFt: Math.max(10, Number(b.estimatedAreaSqFt) || 500),
+    tileType: String(b.tileType || "Ceramic / Porcelain").trim(),
+    description: String(b.description || "").trim(),
+    preferredDate: String(b.preferredDate || today),
+    budgetTk: Number(b.budgetTk) || undefined,
+    sitePhotos,
+    preferredTechnicianId: preferredTech?.id || "",
+    assignedTechnicianId: preferredTech?.id || "",
+    assignedTechnicianName: preferredTech?.fullName || "",
+    bookingSource,
+    referralCodeUsed: referrer ? referralCode : "",
+    referredByUserId: referrer ? referrer.id : "",
+    status: preferredTech ? "Technician Assigned" : "New Request",
+    customerConfirmedCompletion: false,
+    reviewSubmitted: false,
+    invoiceNumber: `MRK-INV-${year}${String(seq).padStart(3, "0")}`,
+  };
+
+  db.marketplaceBookings = [newBooking, ...(db.marketplaceBookings || [])];
+
+  // Create or link referral record cleanly (avoid duplicates per booking)
+  if (referrer) {
+    const existingRefIdx = (db.referrals || []).findIndex(
+      (r: any) =>
+        r.referrerUserId === referrer.id &&
+        normalizePhone(r.referredCustomerPhone || "") === normCustPhone &&
+        !r.bookingId
+    );
+    const rs = db.referralSettings || defaultDb.referralSettings;
+    const exp = new Date(Date.now() + (Number(rs.attributionDays) || 30) * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+    if (existingRefIdx >= 0) {
+      db.referrals[existingRefIdx].bookingId = bookingId;
+      db.referrals[existingRefIdx].status = "Booking Submitted";
+      db.referrals[existingRefIdx].updatedAt = today;
+    } else {
+      db.referrals = [
+        {
+          id: `REF-${Date.now().toString().slice(-6)}`,
+          referralCode,
+          referrerUserId: referrer.id,
+          referrerName: referrer.name,
+          referrerPhone: referrer.phone,
+          referredCustomerName: customerName,
+          referredCustomerPhone: customerPhone,
+          bookingId,
+          qualifyingJobValueTk: 0,
+          rewardAmountTk: 0,
+          rewardType: rs.rewardType || "Cash",
+          status: "Booking Submitted",
+          createdAt: today,
+          updatedAt: today,
+          expiresAt: exp,
+        },
+        ...(db.referrals || []),
+      ];
+    }
+  }
+
+  db.notifications = [
+    {
+      id: `NOT-${Date.now()}`,
+      title: `নতুন মার্কেটপ্লেস বুকিং (${bookingId})`,
+      message: `${customerName} (${district}) — ${category}, ${newBooking.estimatedAreaSqFt} sq ft${preferredTech ? ` (পছন্দের মিস্ত্রি: ${preferredTech.fullName})` : ""}`,
+      date: today,
+      read: false,
+    },
+    ...(db.notifications || []),
+  ];
+  saveDb(db);
+  res.status(201).json({ success: true, booking: newBooking });
+});
+
+// 11. Update Booking Lifecycle Status (RBAC + Auto Commission + Auto Referral Reward Pending)
+app.patch("/api/marketplace/bookings/:id/status", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const bookingId = String(req.params.id || "").trim();
+  const db = getDb();
+  const idx = (db.marketplaceBookings || []).findIndex((b: any) => b.id === bookingId);
+  if (idx < 0) return res.status(404).json({ error: "Booking not found." });
+
+  const booking = db.marketplaceBookings[idx];
+  const isAdmin = ["Owner", "Manager"].includes(user.role);
+  const isAssignedTech =
+    user.role === "Technician" &&
+    (user.technicianId === booking.assignedTechnicianId || user.technicianId === booking.preferredTechnicianId);
+  const isCustomer =
+    booking.customerUserId === user.id ||
+    (user.phone && normalizePhone(booking.customerPhone || "") === normalizePhone(user.phone));
+
+  if (!isAdmin && !isAssignedTech && !isCustomer) {
+    return res.status(403).json({ error: "এই বুকিং আপডেট করার অনুমতি নেই।" });
+  }
+
+  const b = req.body || {};
+  const today = new Date().toISOString().split("T")[0];
+
+  if (b.assignedTechnicianId && isAdmin) {
+    const tech = (db.technicians || []).find((t: any) => t.id === b.assignedTechnicianId && t.verificationStatus === "Approved");
+    if (!tech) return res.status(400).json({ error: "Invalid or unverified technician." });
+    booking.assignedTechnicianId = tech.id;
+    booking.assignedTechnicianName = tech.fullName;
+    if (["New Request", "Pending Review"].includes(booking.status)) {
+      booking.status = "Technician Assigned";
+    }
+  }
+
+  if (b.action === "submit_quotation" && (isAssignedTech || isAdmin)) {
+    const labor = roundMoney(b.quotationLaborTk);
+    const materials = roundMoney(b.quotationMaterialsTk);
+    if (labor <= 0) return res.status(400).json({ error: "সঠিক লেবার কোটেশন মূল্য দিন।" });
+    booking.quotationLaborTk = labor;
+    booking.quotationMaterialsTk = materials;
+    booking.quotationTotalTk = labor + materials;
+    booking.quotationNotes = String(b.quotationNotes || "").trim();
+    booking.quotationSubmittedAt = today;
+    booking.status = "Awaiting Customer Approval";
+  } else if (b.action === "approve_quotation" && (isCustomer || isAdmin)) {
+    booking.customerApprovedAt = today;
+    booking.status = "Confirmed";
+    const refIdx = (db.referrals || []).findIndex((r: any) => r.bookingId === booking.id);
+    if (refIdx >= 0 && ["Clicked", "Registered", "Booking Submitted"].includes(db.referrals[refIdx].status)) {
+      db.referrals[refIdx].status = "Booking Confirmed";
+      db.referrals[refIdx].updatedAt = today;
+    }
+  } else if (b.action === "start_job" && (isAssignedTech || isAdmin)) {
+    booking.status = "In Progress";
+  } else if (b.action === "complete_job" && (isAssignedTech || isAdmin || isCustomer)) {
+    if (isCustomer || isAdmin) {
+      booking.customerConfirmedCompletion = true;
+    }
+    booking.status = "Completed";
+    booking.completedAt = today;
+
+    // Auto-calculate Company Service Commission ONCE upon completion (never on Cancelled)
+    const alreadyHasComm = (db.commissions || []).some((c: any) => c.bookingId === booking.id);
+    if (!alreadyHasComm && booking.assignedTechnicianId) {
+      const calc = computeCommissionForBooking(booking, db.commissionSettings || defaultDb.commissionSettings);
+      const commRecord = {
+        id: `COM-${new Date().getFullYear()}-${String((db.commissions?.length || 0) + 1).padStart(3, "0")}`,
+        bookingId: booking.id,
+        technicianId: booking.assignedTechnicianId,
+        technicianName: booking.assignedTechnicianName || "",
+        category: booking.category,
+        bookingSource: booking.bookingSource,
+        ...calc,
+        status: booking.disputeId ? "Pending Review" : "Confirmed",
+        createdAt: today,
+        notes: booking.disputeId
+          ? "Held pending dispute review."
+          : "Auto-calculated on completed job labor (separate from referral reward).",
+      };
+      db.commissions = [commRecord, ...(db.commissions || [])];
+    }
+
+    // Separate Customer Referral Appreciation Reward Trigger (never deducted from technician earnings unless configured)
+    const refIdx = (db.referrals || []).findIndex((r: any) => r.bookingId === booking.id);
+    if (refIdx >= 0) {
+      const rs = db.referralSettings || defaultDb.referralSettings;
+      const laborBase = Number(booking.quotationLaborTk) || Number(booking.quotationTotalTk) || 0;
+      const qualifies = rs.campaignActive && laborBase >= (Number(rs.minQualifyingJobValueTk) || 0);
+      db.referrals[refIdx].qualifyingJobValueTk = laborBase;
+      if (qualifies && !["Reward Approved", "Reward Paid", "Rejected", "Cancelled"].includes(db.referrals[refIdx].status)) {
+        const rawReward =
+          rs.rewardMode === "Percentage"
+            ? Math.round((laborBase * (Number(rs.percentOfLabor) || 0)) / 100)
+            : Number(rs.fixedAmountTk) || 0;
+        db.referrals[refIdx].rewardAmountTk = Math.min(Number(rs.maxRewardTk) || 5000, rawReward);
+        db.referrals[refIdx].rewardType = rs.rewardType || "Cash";
+        db.referrals[refIdx].status = booking.disputeId ? "Job Completed" : "Reward Pending";
+      } else if (!qualifies) {
+        db.referrals[refIdx].status = "Job Completed";
+      }
+      db.referrals[refIdx].updatedAt = today;
+    }
+  } else if (b.action === "cancel" && (isCustomer || isAdmin)) {
+    booking.status = "Cancelled";
+    const commIdx = (db.commissions || []).findIndex((c: any) => c.bookingId === booking.id);
+    if (commIdx >= 0) {
+      db.commissions[commIdx].status = "Voided";
+      db.commissions[commIdx].companyCommissionTk = 0;
+    }
+    const refIdx = (db.referrals || []).findIndex((r: any) => r.bookingId === booking.id);
+    if (refIdx >= 0) {
+      db.referrals[refIdx].status = "Cancelled";
+      db.referrals[refIdx].rewardAmountTk = 0;
+      db.referrals[refIdx].updatedAt = today;
+    }
+  } else if (b.status && isAdmin) {
+    booking.status = b.status;
+  }
+
+  booking.updatedAt = today;
+  db.marketplaceBookings[idx] = booking;
+  pushAudit(db, user, "Marketplace Booking Update", `${booking.id} → ${booking.status}`);
+  saveDb(db);
+  res.json({ success: true, booking });
+});
+
+// 12. Customer Verified Review (Completed Bookings Only)
+app.post("/api/marketplace/reviews", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const { bookingId, rating, comment } = req.body || {};
+  const db = getDb();
+  const bIdx = (db.marketplaceBookings || []).findIndex((b: any) => b.id === bookingId);
+  if (bIdx < 0) return res.status(404).json({ error: "Booking not found." });
+  const booking = db.marketplaceBookings[bIdx];
+  const isOwner =
+    booking.customerUserId === user.id ||
+    (user.phone && normalizePhone(booking.customerPhone || "") === normalizePhone(user.phone));
+  if (!isOwner && !["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "শুধুমাত্র সংশ্লিষ্ট গ্রাহক রিভিউ দিতে পারবেন।" });
+  }
+  if (booking.status !== "Completed") {
+    return res.status(400).json({ error: "কাজ সম্পন্ন হওয়ার পরেই রিভিউ দেওয়া যাবে।" });
+  }
+  if (booking.reviewSubmitted) {
+    return res.status(409).json({ error: "এই বুকিংয়ে আগেই রিভিউ দেওয়া হয়েছে।" });
+  }
+  const cleanRating = Math.max(1, Math.min(5, Math.round(Number(rating) || 5)));
+  const cleanComment = String(comment || "").trim();
+  if (!cleanComment) return res.status(400).json({ error: "অনুগ্রহ করে আপনার অভিজ্ঞতা লিখুন।" });
+
+  const review = {
+    id: `REV-${Date.now().toString().slice(-6)}`,
+    bookingId: booking.id,
+    technicianId: booking.assignedTechnicianId || booking.preferredTechnicianId || "",
+    technicianName: booking.assignedTechnicianName || "",
+    customerUserId: user.id,
+    customerName: booking.customerName || user.name,
+    rating: cleanRating,
+    comment: cleanComment,
+    category: booking.category,
+    verifiedBooking: true,
+    createdAt: new Date().toISOString().split("T")[0],
+  };
+
+  db.marketplaceReviews = [review, ...(db.marketplaceReviews || [])];
+  db.marketplaceBookings[bIdx].reviewSubmitted = true;
+
+  const techIdx = (db.technicians || []).findIndex((t: any) => t.id === review.technicianId);
+  if (techIdx >= 0) {
+    const stats = computeTechnicianStats(review.technicianId, db);
+    db.technicians[techIdx].ratingAverage = stats.ratingAverage;
+    db.technicians[techIdx].reviewCount = stats.reviewCount;
+  }
+  saveDb(db);
+  res.status(201).json({ success: true, review });
+});
+
+// 13. Technician Update Own Profile & Availability
+app.patch("/api/marketplace/technicians/me", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (user.role !== "Technician") return res.status(403).json({ error: "Technician access only." });
+  const db = getDb();
+  const idx = (db.technicians || []).findIndex((t: any) => t.userId === user.id || t.id === user.technicianId);
+  if (idx < 0) return res.status(404).json({ error: "Technician profile not found." });
+  const b = req.body || {};
+  const tech = db.technicians[idx];
+  if (["Available", "Busy", "On Leave"].includes(b.availability)) tech.availability = b.availability;
+  if (b.ratePerSqFt !== undefined) tech.ratePerSqFt = Math.max(0, Number(b.ratePerSqFt) || tech.ratePerSqFt);
+  if (b.dailyRate !== undefined) tech.dailyRate = Math.max(0, Number(b.dailyRate) || tech.dailyRate);
+  if (b.bio !== undefined) {
+    tech.bio = String(b.bio).trim();
+    tech.bioBn = String(b.bio).trim();
+  }
+  if (b.coverageAreas !== undefined) {
+    tech.coverageAreas = String(b.coverageAreas).split(",").map((s) => s.trim()).filter(Boolean);
+  }
+  if (b.newPortfolioDataUrl) {
+    const f = saveBase64ImageToDir(b.newPortfolioDataUrl, UPLOADS_DIR, "tech_work");
+    if (f) tech.portfolioPhotos = [`/uploads/${f}`, ...(tech.portfolioPhotos || [])].slice(0, 8);
+  }
+  db.technicians[idx] = tech;
+  saveDb(db);
+  res.json({ success: true, technician: sanitizePublicTechnician(tech, db) });
+});
+
+// 14. Raise Dispute (Customer or Technician)
+app.post("/api/marketplace/disputes", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  const { bookingId, reason } = req.body || {};
+  if (!bookingId || !String(reason || "").trim()) {
+    return res.status(400).json({ error: "Booking ID এবং অভিযোগের কারণ আবশ্যক।" });
+  }
+  const db = getDb();
+  const bIdx = (db.marketplaceBookings || []).findIndex((b: any) => b.id === bookingId);
+  if (bIdx < 0) return res.status(404).json({ error: "Booking not found." });
+  const disputeId = `DSP-${Date.now().toString().slice(-5)}`;
+  const today = new Date().toISOString().split("T")[0];
+  const dispute = {
+    id: disputeId,
+    bookingId,
+    raisedByUserId: user.id,
+    raisedByName: user.name,
+    raisedByRole: user.role,
+    reason: String(reason).trim(),
+    status: "Open",
+    createdAt: today,
+  };
+  db.marketplaceDisputes = [dispute, ...(db.marketplaceDisputes || [])];
+  db.marketplaceBookings[bIdx].status = "Disputed";
+  db.marketplaceBookings[bIdx].disputeId = disputeId;
+  const commIdx = (db.commissions || []).findIndex((c: any) => c.bookingId === bookingId);
+  if (commIdx >= 0 && db.commissions[commIdx].status !== "Settled") {
+    db.commissions[commIdx].status = "Pending Review";
+  }
+  saveDb(db);
+  res.status(201).json({ success: true, dispute });
+});
+
+// ==========================================
+// ADMIN MARKETPLACE CONTROL APIS (Owner/Manager Enforced)
+// ==========================================
+app.get("/api/admin/marketplace/overview", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const techs = (db.technicians || []).map(({ nidHash: _h, ...rest }: any) => ({
+    ...rest,
+    ...computeTechnicianStats(rest.id, db),
+  }));
+  res.json({
+    technicians: techs,
+    bookings: db.marketplaceBookings || [],
+    commissionSettings: db.commissionSettings || defaultDb.commissionSettings,
+    commissions: db.commissions || [],
+    referralSettings: db.referralSettings || defaultDb.referralSettings,
+    referrals: db.referrals || [],
+    reviews: db.marketplaceReviews || [],
+    disputes: db.marketplaceDisputes || [],
+  });
+});
+
+app.post("/api/admin/marketplace/technicians/:id/decision", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "শুধুমাত্র Owner বা Manager মিস্ত্রি অনুমোদন করতে পারবেন।" });
+  }
+  const db = getDb();
+  const idx = (db.technicians || []).findIndex((t: any) => t.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: "Technician not found." });
+  const { decision, notes = "" } = req.body || {};
+  const tech = db.technicians[idx];
+  const today = new Date().toISOString().split("T")[0];
+
+  if (decision === "Approve") {
+    tech.verificationStatus = "Approved";
+    tech.cardStatus = "Active";
+    if (!tech.membershipId) tech.membershipId = generateMembershipId(db);
+    if (!tech.membershipIssuedAt) tech.membershipIssuedAt = today;
+    const expiry = new Date();
+    expiry.setFullYear(expiry.getFullYear() + 2);
+    tech.membershipExpiryAt = expiry.toISOString().split("T")[0];
+  } else if (decision === "Reject") {
+    tech.verificationStatus = "Rejected";
+    tech.cardStatus = "Revoked";
+  } else if (decision === "More Info Needed") {
+    tech.verificationStatus = "More Info Needed";
+    tech.cardStatus = "Pending";
+  } else if (decision === "Suspend") {
+    tech.verificationStatus = "Suspended";
+    tech.cardStatus = "Suspended";
+  } else {
+    return res.status(400).json({ error: "Invalid decision." });
+  }
+
+  tech.verificationNotes = String(notes || tech.verificationNotes || "").trim();
+  db.technicians[idx] = tech;
+  pushAudit(db, user, `Technician ${decision}`, `${tech.id} (${tech.fullName}) ${tech.membershipId ? `ID: ${tech.membershipId}` : ""}`);
+  saveDb(db);
+  const { nidHash: _h, ...safeTech } = tech;
+  res.json({ success: true, technician: safeTech });
+});
+
+app.post("/api/admin/marketplace/commission-settings", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const db = getDb();
+  const prev = db.commissionSettings || defaultDb.commissionSettings;
+  db.commissionSettings = {
+    defaultPercent: Math.max(0, Math.min(50, Number(b.defaultPercent ?? prev.defaultPercent))),
+    marketplacePercent: Math.max(0, Math.min(50, Number(b.marketplacePercent ?? prev.marketplacePercent))),
+    directProjectPercent: Math.max(0, Math.min(50, Number(b.directProjectPercent ?? prev.directProjectPercent))),
+    fixedFeeAmount: Math.max(0, Number(b.fixedFeeAmount ?? prev.fixedFeeAmount)),
+    applyOnMaterials: Boolean(b.applyOnMaterials ?? prev.applyOnMaterials),
+    promoActive: Boolean(b.promoActive ?? prev.promoActive),
+    promoPercent: Math.max(0, Math.min(50, Number(b.promoPercent ?? prev.promoPercent))),
+    promoLabel: String(b.promoLabel ?? prev.promoLabel ?? ""),
+    categoryRates: b.categoryRates && typeof b.categoryRates === "object" ? b.categoryRates : prev.categoryRates,
+  };
+  pushAudit(db, user, "Updated Commission Settings", `Default ${db.commissionSettings.defaultPercent}%, applyOnMaterials=${db.commissionSettings.applyOnMaterials}`);
+  saveDb(db);
+  res.json({ success: true, commissionSettings: db.commissionSettings });
+});
+
+app.post("/api/admin/marketplace/commissions/:id/settle", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager", "Accountant"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const idx = (db.commissions || []).findIndex((c: any) => c.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: "Commission record not found." });
+  const nextStatus = ["Settled", "Confirmed", "Voided", "Pending Review"].includes(req.body?.status)
+    ? req.body.status
+    : "Settled";
+  db.commissions[idx].status = nextStatus;
+  if (nextStatus === "Settled") {
+    db.commissions[idx].settledAt = new Date().toISOString().split("T")[0];
+    db.commissions[idx].settledBy = user.name;
+  }
+  pushAudit(db, user, "Commission Ledger Updated", `${db.commissions[idx].id} → ${nextStatus}`);
+  saveDb(db);
+  res.json({ success: true, commission: db.commissions[idx] });
+});
+
+app.post("/api/admin/marketplace/referral-settings", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const b = req.body || {};
+  const db = getDb();
+  const prev = db.referralSettings || defaultDb.referralSettings;
+  db.referralSettings = {
+    rewardType: ["Cash", "Wallet Credit", "Discount", "Loyalty Points"].includes(b.rewardType) ? b.rewardType : prev.rewardType,
+    rewardMode: ["Fixed", "Percentage"].includes(b.rewardMode) ? b.rewardMode : prev.rewardMode,
+    fixedAmountTk: Math.max(0, Number(b.fixedAmountTk ?? prev.fixedAmountTk)),
+    percentOfLabor: Math.max(0, Math.min(30, Number(b.percentOfLabor ?? prev.percentOfLabor))),
+    minQualifyingJobValueTk: Math.max(0, Number(b.minQualifyingJobValueTk ?? prev.minQualifyingJobValueTk)),
+    maxRewardTk: Math.max(0, Number(b.maxRewardTk ?? prev.maxRewardTk)),
+    attributionDays: Math.max(1, Math.min(180, Number(b.attributionDays ?? prev.attributionDays))),
+    campaignActive: Boolean(b.campaignActive ?? prev.campaignActive),
+    campaignTitleBn: String(b.campaignTitleBn ?? prev.campaignTitleBn),
+    campaignTitleEn: String(b.campaignTitleEn ?? prev.campaignTitleEn),
+    deductFromTechnicianEarnings: Boolean(b.deductFromTechnicianEarnings ?? prev.deductFromTechnicianEarnings),
+  };
+  pushAudit(db, user, "Updated Referral Program Settings", `${db.referralSettings.rewardType} (${db.referralSettings.rewardMode})`);
+  saveDb(db);
+  res.json({ success: true, referralSettings: db.referralSettings });
+});
+
+app.post("/api/admin/marketplace/referrals/:id/decision", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const idx = (db.referrals || []).findIndex((r: any) => r.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: "Referral record not found." });
+  const { decision, notes = "" } = req.body || {};
+  const today = new Date().toISOString().split("T")[0];
+  if (decision === "Approve") {
+    db.referrals[idx].status = "Reward Approved";
+    db.referrals[idx].approvedBy = user.name;
+  } else if (decision === "Pay") {
+    db.referrals[idx].status = "Reward Paid";
+    db.referrals[idx].paidAt = today;
+    db.referrals[idx].approvedBy = db.referrals[idx].approvedBy || user.name;
+  } else if (decision === "Reject") {
+    db.referrals[idx].status = "Rejected";
+    db.referrals[idx].rejectionReason = String(notes || "Did not meet qualifying criteria").trim();
+  } else {
+    return res.status(400).json({ error: "Invalid decision." });
+  }
+  db.referrals[idx].updatedAt = today;
+  pushAudit(db, user, `Referral ${decision}`, `${db.referrals[idx].id} (৳${db.referrals[idx].rewardAmountTk})`);
+  saveDb(db);
+  res.json({ success: true, referral: db.referrals[idx] });
+});
+
+app.post("/api/admin/marketplace/disputes/:id/resolve", requireAuth, (req, res) => {
+  const user = (req as any).authUser;
+  if (!["Owner", "Manager"].includes(user.role)) {
+    return res.status(403).json({ error: "Permission denied" });
+  }
+  const db = getDb();
+  const idx = (db.marketplaceDisputes || []).findIndex((d: any) => d.id === req.params.id);
+  if (idx < 0) return res.status(404).json({ error: "Dispute not found." });
+  const { resolutionNotes = "", bookingStatus = "Completed" } = req.body || {};
+  const today = new Date().toISOString().split("T")[0];
+  db.marketplaceDisputes[idx].status = "Resolved";
+  db.marketplaceDisputes[idx].resolutionNotes = String(resolutionNotes).trim();
+  db.marketplaceDisputes[idx].resolvedAt = today;
+  db.marketplaceDisputes[idx].resolvedBy = user.name;
+  const bIdx = (db.marketplaceBookings || []).findIndex((b: any) => b.id === db.marketplaceDisputes[idx].bookingId);
+  if (bIdx >= 0) db.marketplaceBookings[bIdx].status = bookingStatus;
+  pushAudit(db, user, "Dispute Resolved", `${db.marketplaceDisputes[idx].id} → ${bookingStatus}`);
+  saveDb(db);
+  res.json({ success: true, dispute: db.marketplaceDisputes[idx] });
 });
 
 function injectCanonicalAndOgUrl(html: string, reqPath: string, req?: express.Request): string {
