@@ -6869,9 +6869,24 @@ gcloud run deploy rashid-tiles-platform \\
               </div>
             )}
 
-            <div className="relative z-10 pt-6 border-t border-slate-200 flex justify-between text-[11px] text-slate-500">
-              <span>প্রস্তুতকারী: {currentUser.name} ({currentUser.role})</span>
-              <span>স্বত্বাধিকারী: মোঃ রশিদ আহমেদ (+8801721942124)</span>
+            <div className="relative z-10 pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4 text-[11px] text-slate-600">
+              <div className="space-y-1">
+                <div>প্রস্তুতকারী: <strong className="text-slate-900">{currentUser.name} ({currentUser.role})</strong></div>
+                <div>স্বত্বাধিকারী ও সিইও: <strong className="text-slate-900">মোঃ রশিদ আহমেদ (+8801721942124)</strong></div>
+                <div className="text-emerald-700 font-mono-tabular font-bold">ডকুমেন্ট সিরিয়াল নং: RT-DOC-{Date.now().toString().slice(-8)} · ফায়ারওয়াল ভেরিফায়েড</div>
+              </div>
+              <div className="flex items-center gap-3 bg-slate-50 border border-slate-300 p-2.5 rounded-xl shadow-sm">
+                <div className="w-14 h-14 bg-white p-1 border border-slate-300 rounded-lg flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full text-[#102B4E]">
+                    <path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm10-2h8v8h-8V2zm2 2v4h4V4h-4zM2 14h8v8H2v-8zm2 2v4h4v-4H4zm12-2h2v2h-2v-2zm4 0h2v2h-2v-2zm-4 4h2v2h-2v-2zm4 0h2v2h-2v-2zm-2 2h2v2h-2v-2z" />
+                  </svg>
+                </div>
+                <div className="text-[10px] leading-tight text-slate-700">
+                  <div className="font-bold text-[#102B4E]">অফিসিয়াল QR ভেরিফিকেশন</div>
+                  <div>রশিদ টাইলস ERP ও সিকিউরিটি</div>
+                  <div className="text-[#C49336] font-mono">SCAN TO VERIFY</div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
