@@ -4919,6 +4919,84 @@ app.post("/api/voice-transcribe", async (req, res) => {
   }
 });
 
+function normalizeCustomerMonitorCategory(rawCat: any): string {
+  const s = String(rawCat || "").trim().toLowerCase();
+  if (!s) return "Washroom";
+  if (s === "all" || s.includes("সব") || s.includes("সকল")) return "All";
+  if (s.includes("kitchen") || s.includes("balcony") || s.includes("কিচেন") || s.includes("রান্না")) return "Kitchen";
+  if (s.includes("living") || s.includes("dining") || s.includes("drawing") || s.includes("ড্রয়িং") || s.includes("ড্রয়িং") || s.includes("লিভিং") || s.includes("মার্বেল")) return "Living";
+  if (s.includes("stair") || s.includes("সিঁড়ি") || s.includes("সিঁড়ি")) return "Staircase";
+  if (s.includes("washroom") || s.includes("bath") || s.includes("ওয়াশরুম") || s.includes("ওয়াশরুম") || s.includes("বাথরুম") || s.includes("grout") || s.includes("গ্রাউট")) return "Washroom";
+  return "Washroom";
+}
+
+function buildCustomerCatalogSummary(db: any): string {
+  const catalog = Array.isArray(db?.catalog) && db.catalog.length > 0 ? db.catalog : defaultDb.catalog;
+  return catalog
+    .slice(0, 14)
+    .map(
+      (c: any) =>
+        `ID=${c.id} | Cat=${c.category} | Title=${c.titleBn} (${c.titleEn || ""}) | Size=${c.tileSize} | Finish=${c.finish} | Rate=৳${c.pricePerSqFt}/sqft | Tip=${String(c.suggestionBn || "").slice(0, 120)}`
+    )
+    .join("\n");
+}
+
+function buildCustomerIraSystemInstruction(db: any, activeFilter = "Washroom", focusedItemTitle = ""): string {
+  const ownerName = db?.ownerProfile?.nameBn || "মোঃ রশিদ আহমেদ";
+  const phone = db?.ownerProfile?.phone || OWNER_PHONE_DEFAULT;
+  const catalogList = buildCustomerCatalogSummary(db);
+  return `You are Ira (ইরা), the graceful, warm, smart Bangladeshi female Virtual Design & Customer Consultant for "রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস" (Rashid Tiles & Flooring Solutions), Ambikapur, Faridpur.
+Founder & Owner: ${ownerName} — You MUST ALWAYS respectfully refer to him as "মোঃ রশিদ স্যার" or "রশিদ স্যার" (NEVER say Rashid bhai or just Rashid to customers). Always introduce yourself as "ইরা" (Ira).
+Contact hotline: ${phone}.
+
+LIVE CATALOG DESIGNS AVAILABLE FOR THE ON-SCREEN DESIGN MONITOR:
+${catalogList}
+
+Current screen monitor filter: "${activeFilter}"${focusedItemTitle ? `, focused tile: "${focusedItemTitle}"` : ""}.
+
+CRITICAL BEHAVIOR RULES:
+1. Speak in sweet, natural, conversational Bangladeshi Bengali (2-3 clear sentences per reply—concise for voice!).
+2. WHENEVER the customer asks about Washroom/বাথরুম, Living/Drawing/Dining/মার্বেল, Kitchen/Balcony/রান্নাঘর, Staircase/সিঁড়ি, Epoxy Grout, or any specific tile, ALWAYS call the "update_design_monitor" tool FIRST or alongside speaking so the real photos, sizes, prices, and room calculator on the customer's On-Screen Design Monitor switch immediately in real time!
+3. If they mention room area (e.g., "১০০ স্কয়ার ফিট" or "120 sq ft"), pass estimatedSqFt to "update_design_monitor" so the monitor calculates the budget automatically.
+4. If they ask for a PDF, catalog report, rate sheet, or quotation export, pass openPdf: true to "update_design_monitor".
+5. If they ask about মোঃ রশিদ স্যার / মালিক / অভিজ্ঞতা, respectfully highlight his decades of master craftsmanship in marble, granite, porcelain tiling, laser leveling & anti-leakage waterproofing across Faridpur & Bangladesh, and show our signature Living/Marble showcase on the monitor.
+6. NEVER claim you modified internal company ERP accounts/staff/invoices—you only assist customers publicly.`;
+}
+
+const customerMonitorTools: FunctionDeclaration[] = [
+  {
+    name: "update_design_monitor",
+    description:
+      "Updates the customer's On-Screen Real-Time Design Monitor to display matching tile/marble/granite photos, specs, cost calculator, or open the printable PDF rate guide.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        category: {
+          type: Type.STRING,
+          description: 'Room/zone category to display on screen: "Washroom", "Living", "Kitchen", "Staircase", or "All".',
+        },
+        focusItemId: {
+          type: Type.STRING,
+          description: "Optional specific catalog item ID (e.g. CAT-001, CAT-002, CAT-003, CAT-004) to spotlight large on the monitor stage.",
+        },
+        monitorNote: {
+          type: Type.STRING,
+          description: "Short helpful Bengali technical note or installation advice shown in the live monitor banner.",
+        },
+        estimatedSqFt: {
+          type: Type.NUMBER,
+          description: "Optional room square footage mentioned by customer so the monitor updates estimated total cost live.",
+        },
+        openPdf: {
+          type: Type.BOOLEAN,
+          description: "Set true only when the customer asks for a PDF export, rate card report, or printable design sheet.",
+        },
+      },
+      required: ["category"],
+    },
+  },
+];
+
 app.post("/api/public/customer-ai", async (req, res) => {
   try {
     const { message = "", history = [] } = req.body || {};
@@ -4927,8 +5005,15 @@ app.post("/api/public/customer-ai", async (req, res) => {
       return res.status(400).json({ error: "Message is required" });
     }
 
+    const db = getDb();
+    const catalog = Array.isArray(db?.catalog) && db.catalog.length > 0 ? db.catalog : defaultDb.catalog;
+    const catalogSummary = buildCustomerCatalogSummary(db);
+
     let replyText = "";
     let category = "Washroom";
+    let focusItemId = "";
+    let monitorNote = "";
+    let estimatedSqFt: number | undefined = undefined;
     let openPdf = false;
     const lowerPrompt = userPrompt.toLowerCase();
     const wantsPdf =
@@ -4939,25 +5024,34 @@ app.post("/api/public/customer-ai", async (req, res) => {
       lowerPrompt.includes("এক্সপোর্ট") ||
       lowerPrompt.includes("export");
 
+    const sqFtMatch = /(\d{2,5})\s*(?:sq\.?\s*ft|sqft|বর্গফুট|স্কয়ার\s*ফিট|স্কয়ার\s*ফিট)/i.exec(userPrompt);
+    if (sqFtMatch) {
+      estimatedSqFt = Number(sqFtMatch[1]);
+    }
+
     if (process.env.GEMINI_API_KEY) {
-      const systemInstruction = `You are Ira (ইরা), the smart, polite, graceful, and highly knowledgeable Bangladeshi female Virtual Design & Customer Consultant for "রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস" (Rashid Tiles & Flooring Solutions), based in Ambikapur, Faridpur.
+      const systemInstruction = `You are Ira (ইরা), the smart, polite, graceful Bangladeshi female Virtual Design & Customer Consultant for "রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস" (Rashid Tiles & Flooring Solutions), Ambikapur, Faridpur.
 Our respected Founder & Owner is Md. Rashid Ahmed — you MUST ALWAYS respectfully refer to him as "মোঃ রশিদ স্যার" or "রশিদ স্যার" (NEVER call him Rashid bhai or just Rashid when talking to customers).
-If a customer asks about the owner, company, or who leads the work, warmly and proudly introduce "মোঃ রশিদ স্যার" with deep respect—highlighting his decades of master craftsmanship in luxury marble, granite, porcelain tiling, laser leveling, waterproofing, and his unwavering commitment to honesty and client satisfaction across Faridpur & Bangladesh.
 Always introduce yourself as "ইরা" (Ira) if asked who you are.
-You help website visitors, homeowners, and builders choose tiles, marble, granite, epoxy grout, and sanitary finishes.
+
+AVAILABLE CATALOG ITEMS ON SCREEN:
+${catalogSummary}
+
 Guidelines:
-- Speak in sweet, natural, fluent Bangladeshi Bengali.
-- Keep the voice response crisp and conversational (2-3 short sentences), so it sounds natural when spoken aloud.
-- Mention that the relevant real designs, prices, and high-resolution photos are now displaying on the on-screen monitor.
-- If the customer asks for a PDF, report, or rate card export, set "openPdf": true and let them know the on-screen PDF export sheet is now open.
-- Determine which category best matches their question from: "Washroom", "Kitchen", "Living", or "Staircase". If unclear, pick the closest one or "Washroom".
-- Output valid JSON only with keys:
+- Speak in sweet, natural, fluent Bangladeshi Bengali (2-3 concise conversational sentences).
+- Mention that the relevant real designs, sizes, prices, and preview are now live on the On-Screen Design Monitor.
+- Pick the best matching "category" from: "Washroom", "Kitchen", "Living", "Staircase", or "All".
+- Also set "focusItemId" to the best matching ID from AVAILABLE CATALOG ITEMS (e.g., "CAT-001"), and a short 1-sentence "monitorNote" in Bengali.
+- If the customer asks for a PDF, report, or rate card export, set "openPdf": true.
+- Output valid JSON only:
   {
     "reply": "আপনার মিষ্টি বাংলায় বলা উত্তর...",
-    "category": "Washroom" | "Kitchen" | "Living" | "Staircase",
-    "openPdf": true | false
-  }
-`;
+    "category": "Washroom" | "Kitchen" | "Living" | "Staircase" | "All",
+    "focusItemId": "CAT-001",
+    "monitorNote": "অন-স্ক্রিন মনিটরের জন্য সংক্ষিপ্ত টেকনিক্যাল পরামর্শ",
+    "estimatedSqFt": 120,
+    "openPdf": false
+  }`;
 
       const contents = [
         ...history.slice(-4).map((h: any) => ({
@@ -4977,7 +5071,10 @@ Guidelines:
         const raw = (aiResponse.text || "").trim();
         const parsed = JSON.parse(raw.replace(/^```json/i, "").replace(/```$/i, "").trim());
         if (parsed.reply) replyText = parsed.reply;
-        if (parsed.category) category = parsed.category;
+        if (parsed.category) category = normalizeCustomerMonitorCategory(parsed.category);
+        if (parsed.focusItemId) focusItemId = String(parsed.focusItemId);
+        if (parsed.monitorNote) monitorNote = String(parsed.monitorNote);
+        if (typeof parsed.estimatedSqFt === "number" && parsed.estimatedSqFt > 0) estimatedSqFt = parsed.estimatedSqFt;
         if (typeof parsed.openPdf === "boolean") openPdf = parsed.openPdf;
       } catch (err) {
         console.warn("Public customer AI fallback to regex:", err);
@@ -4989,24 +5086,45 @@ Guidelines:
     if (!replyText) {
       if (lowerPrompt.includes("রশিদ") || lowerPrompt.includes("rashid") || lowerPrompt.includes("মালিক") || lowerPrompt.includes("স্যার") || lowerPrompt.includes("পরিচয়") || lowerPrompt.includes("owner")) {
         category = "Living";
+        focusItemId = "CAT-006";
+        monitorNote = "মোঃ রশিদ স্যারের তত্ত্বাবধানে শতভাগ লেজার-লেভেল ও ডায়মন্ড পলিশ ফিনিশিং";
         replyText = "আমি ইরা বলছি। আমাদের প্রতিষ্ঠানের কর্ণধার ও প্রধান কারিগরি বিশেষজ্ঞ হলেন শ্রদ্ধেয় মোঃ রশিদ স্যার — ফরিদপুরের অম্বিকাপুরসহ সারা দেশে লাক্সারি টাইলস, ইতালিয়ান মার্বেল ও নিখুঁত ফ্লোরিং কাজের জন্য তিনি অত্যন্ত বিশ্বস্ত ও অভিজ্ঞ একজন ব্যক্তিত্ব।";
       } else if (wantsPdf) {
+        category = "All";
+        monitorNote = "সকল ডিজাইন ও আনুমানিক দর PDF রিপোর্টের জন্য প্রস্তুত";
         replyText = "জি অবশ্যই! আমি ইরা, আপনার সুবিধার জন্য অন-স্ক্রিনে ডিজাইন ও আনুমানিক দরের অফিশিয়াল PDF রিপোর্টটি খুলে দিয়েছি—চাইলেই সেভ বা প্রিন্ট করতে পারবেন।";
-      } else if (lowerPrompt.includes("washroom") || lowerPrompt.includes("বাথরুম") || lowerPrompt.includes("ওয়াশরুম") || lowerPrompt.includes("toilet") || lowerPrompt.includes("টয়লেট")) {
+      } else if (lowerPrompt.includes("washroom") || lowerPrompt.includes("বাথরুম") || lowerPrompt.includes("ওয়াশরুম") || lowerPrompt.includes("ওয়াশরুম") || lowerPrompt.includes("toilet") || lowerPrompt.includes("টয়লেট")) {
         category = "Washroom";
+        focusItemId = "CAT-001";
+        monitorNote = "অ্যান্টি-স্কিড ম্যাট ফ্লোর + ১২×২৪ গ্লসি ওয়াল + ইপক্সি ওয়াটারপ্রুফ গ্রাউট";
         replyText = "ওয়াশরুমের জন্য অ্যান্টি-স্কিড ম্যাট ফ্লোর এবং সহজে পরিষ্কারযোগ্য গ্লসি মার্বেল-ভেইন ওয়াল টাইলস সবচেয়ে মানানসই। মোঃ রশিদ স্যারের তত্ত্বাবধানে শতভাগ ওয়াটারপ্রুফিংসহ কাজ করা হয়—অন-স্ক্রিন মনিটরে ডিজাইন ও দাম দেখুন।";
-      } else if (lowerPrompt.includes("kitchen") || lowerPrompt.includes("রান্নাঘর") || lowerPrompt.includes("কিচেন") || lowerPrompt.includes("কাউন্টার")) {
+      } else if (lowerPrompt.includes("kitchen") || lowerPrompt.includes("রান্নাঘর") || lowerPrompt.includes("কিচেন") || lowerPrompt.includes("কাউন্টার") || lowerPrompt.includes("ব্যালকনি")) {
         category = "Kitchen";
-        replyText = "কিচেন কাউন্টার ও দেয়ালের জন্য তেল-কালি প্রতিরোধী পোরসেলিন ও ব্ল্যাক গ্যালাক্সি গ্রানাইট সবচেয়ে দীর্ঘস্থায়ী। মনিটরে কিচেন স্যাম্পল প্রদর্শিত হচ্ছে।";
-      } else if (lowerPrompt.includes("living") || lowerPrompt.includes("drawing") || lowerPrompt.includes("ড্রয়িং") || lowerPrompt.includes("লিভিং") || lowerPrompt.includes("মার্বেল") || lowerPrompt.includes("ঘর")) {
+        focusItemId = "CAT-003";
+        monitorNote = "তেল-মসলা প্রতিরোধী ব্ল্যাক গ্যালাক্সি গ্রানাইট স্ল্যাব ও সাবওয়ে ওয়াল টাইলস";
+        replyText = "কিচেন কাউন্টার ও দেয়ালের জন্য তেল-কালি প্রতিরোধী পোরসেলিন ও ব্ল্যাক গ্যালাক্সি গ্রানাইট সবচেয়ে দীর্ঘস্থায়ী। মনিটরে কিচেন স্যাম্পল ও আনুমানিক দর প্রদর্শিত হচ্ছে।";
+      } else if (lowerPrompt.includes("living") || lowerPrompt.includes("drawing") || lowerPrompt.includes("ড্রয়িং") || lowerPrompt.includes("ড্রয়িং") || lowerPrompt.includes("ডাইনিং") || lowerPrompt.includes("লিভিং") || lowerPrompt.includes("মার্বেল") || lowerPrompt.includes("ঘর")) {
         category = "Living";
-        replyText = "ড্রয়িং ও লিভিং রুমের জন্য ৩২×৩২ মিরর-পলিশড পোরসেলিন ও ইতালিয়ান মার্বেল লুক চমৎকার আভিজাত্য এনে দেয়। মনিটরে রিয়েল-টাইম স্যাম্পল দেখুন।";
-      } else if (lowerPrompt.includes("stair") || lowerPrompt.includes("সিঁড়ি") || lowerPrompt.includes("ধাপ")) {
+        focusItemId = "CAT-002";
+        monitorNote = "৩২×৩২ মিরর-পলিশ পোরসিলিন + কালো গ্রানাইট বর্ডার ফিনিশ";
+        replyText = "ড্রয়িং ও লিভিং রুমের জন্য ৩২×৩২ মিরর-পলিশড পোরসিলিন ও ইতালিয়ান মার্বেল লুক চমৎকার আভিজাত্য এনে দেয়। মনিটরে রিয়েল-টাইম স্যাম্পল দেখুন।";
+      } else if (lowerPrompt.includes("stair") || lowerPrompt.includes("সিঁড়ি") || lowerPrompt.includes("সিঁড়ি") || lowerPrompt.includes("ধাপ")) {
         category = "Staircase";
+        focusItemId = "CAT-004";
+        monitorNote = "১৮মিমি গ্রানাইট স্ল্যাব + ডাবল অ্যান্টি-স্লিপ গ্রুভ ও রাউন্ড নজিং";
         replyText = "সিঁড়ির ধাপের জন্য স্লিপ-রেজিস্ট্যান্ট গ্রানাইট নোজ ও ডাবল গ্রুভ ফিনিশ সবচেয়ে নিরাপদ ও দীর্ঘস্থায়ী। মনিটরে সিঁড়ির ফিনিশিং দেখুন।";
       } else {
+        category = "All";
+        focusItemId = catalog[0]?.id || "CAT-001";
+        monitorNote = "মোঃ রশিদ স্যারের অনুমোদিত সেরা টাইলস ও মার্বেল ক্যাটালগ";
         replyText = "জি, আমি ইরা বলছি — রশিদ স্যারের অনুমোদিত সেরা টাইলস ও মার্বেলের বাস্তব সাইট ডিজাইন ও দাম অন-স্ক্রিন মনিটরে দেওয়া হলো।";
       }
+    }
+
+    category = normalizeCustomerMonitorCategory(category);
+    if (!focusItemId) {
+      const catMatch = catalog.find((c: any) => normalizeCustomerMonitorCategory(c.category) === category);
+      if (catMatch) focusItemId = catMatch.id;
     }
 
     // Now generate speech audio via Gemini TTS (Aoede female voice)
@@ -5046,6 +5164,9 @@ Guidelines:
     res.json({
       reply: replyText,
       category,
+      focusItemId,
+      monitorNote,
+      estimatedSqFt,
       openPdf,
       audioBase64,
       mimeType: "audio/wav",
@@ -6480,22 +6601,28 @@ async function startServer() {
 
   liveWss.on("connection", async (clientWs: WebSocket, req) => {
     const reqUrl = new URL(req.url || "/", "http://localhost");
+    const mode = reqUrl.searchParams.get("mode") || "admin";
+    const isCustomerMode = mode === "customer";
     const token = reqUrl.searchParams.get("token") || "";
     const initTab = reqUrl.searchParams.get("activeTab") || "overview";
     const initProj = reqUrl.searchParams.get("selectedProjectId") || "";
     const initFloor = Number(reqUrl.searchParams.get("selectedFloorNum")) || undefined;
     const initImage = reqUrl.searchParams.get("uploadedImageUrl") || "";
+    const initFilter = normalizeCustomerMonitorCategory(reqUrl.searchParams.get("monitorCategory") || "Washroom");
 
     const db = getDb();
-    const payload = verifySessionToken(token, getSecret(db));
-    const authUser = payload ? db.users.find((u: any) => u.id === payload.uid && u.active !== false) : null;
+    let authUser: any = null;
+    if (!isCustomerMode) {
+      const payload = verifySessionToken(token, getSecret(db));
+      authUser = payload ? db.users.find((u: any) => u.id === payload.uid && u.active !== false) : null;
 
-    if (!authUser) {
-      if (clientWs.readyState === WebSocket.OPEN) {
-        clientWs.send(JSON.stringify({ error: "অননুমোদিত প্রবেশ — অনুগ্রহ করে পুনরায় লগইন করুন।" }));
+      if (!authUser) {
+        if (clientWs.readyState === WebSocket.OPEN) {
+          clientWs.send(JSON.stringify({ error: "অননুমোদিত প্রবেশ — অনুগ্রহ করে পুনরায় লগইন করুন।" }));
+        }
+        clientWs.close(4001, "Unauthorized");
+        return;
       }
-      clientWs.close(4001, "Unauthorized");
-      return;
     }
 
     if (!process.env.GEMINI_API_KEY) {
@@ -6510,6 +6637,8 @@ async function startServer() {
       activeTab: string;
       uploadedImageUrl: string;
       screenContext: ScreenContextPayload;
+      customerFilter: string;
+      focusedItemTitle: string;
     } = {
       activeTab: initTab,
       uploadedImageUrl: initImage,
@@ -6518,15 +6647,113 @@ async function startServer() {
         selectedProjectId: initProj || undefined,
         selectedFloorNum: initFloor,
       },
+      customerFilter: initFilter,
+      focusedItemTitle: "",
     };
     let liveSession: any = null;
     let isClosing = false;
+    const pendingClientMessages: any[] = [];
 
     const sendSafe = (obj: any) => {
       if (!isClosing && clientWs.readyState === WebSocket.OPEN) {
         clientWs.send(JSON.stringify(obj));
       }
     };
+
+    const handleClientMessage = (msg: any) => {
+      if (!liveSession || isClosing) return;
+      if (msg.audio) {
+        liveSession.sendRealtimeInput({
+          audio: { data: String(msg.audio), mimeType: "audio/pcm;rate=16000" },
+        });
+      } else if (msg.greet) {
+        if (isCustomerMode) {
+          liveSession.sendRealtimeInput({
+            text: "একজন সম্মানিত কাস্টমার এইমাত্র ওয়েবসাইটের ইরা লাইভ ভয়েস ও ডিজাইন মনিটর ওপেন করেছেন। মিষ্টি নারী কণ্ঠে ২ বাক্যে আসসালামু আলাইকুম দিয়ে নিজের পরিচয় দিন (ইরা), শ্রদ্ধেয় মোঃ রশিদ স্যারের রশিদ টাইলসের পক্ষ থেকে স্বাগত জানান, এবং বলুন তিনি ওয়াশরুম, কিচেন, ড্রয়িং রুম বা সিঁড়ির কোন ডিজাইন মনিটরে দেখতে চান?",
+          });
+        } else {
+          liveSession.sendRealtimeInput({
+            text: "রশিদ ভাই মাত্র লাইভ ভয়েস চালু করেছেন। নারী কণ্ঠে খুব মিষ্টি ও সংক্ষেপে আসসালামু আলাইকুম দিয়ে জিজ্ঞেস করুন আজ কী সাহায্য করবেন।",
+          });
+        }
+      } else if (msg.text) {
+        liveSession.sendRealtimeInput({
+          text: String(msg.text),
+        });
+      } else if (msg.customerContext && isCustomerMode) {
+        if (msg.customerContext.category) {
+          sessionState.customerFilter = normalizeCustomerMonitorCategory(msg.customerContext.category);
+        }
+        if (msg.customerContext.focusedItemTitle !== undefined) {
+          sessionState.focusedItemTitle = String(msg.customerContext.focusedItemTitle || "");
+        }
+        try {
+          liveSession.sendContextUpdate({
+            systemInstruction: buildCustomerIraSystemInstruction(
+              getDb(),
+              sessionState.customerFilter,
+              sessionState.focusedItemTitle
+            ),
+          });
+        } catch {
+          // ignore
+        }
+      } else if (msg.contextUpdate && !isCustomerMode) {
+        if (msg.contextUpdate.activeTab) {
+          sessionState.activeTab = String(msg.contextUpdate.activeTab);
+          sessionState.screenContext.activeTab = sessionState.activeTab;
+        }
+        if (msg.contextUpdate.selectedProjectId !== undefined) {
+          sessionState.screenContext.selectedProjectId = msg.contextUpdate.selectedProjectId ? String(msg.contextUpdate.selectedProjectId) : undefined;
+        }
+        if (msg.contextUpdate.selectedFloorNum !== undefined) {
+          sessionState.screenContext.selectedFloorNum = msg.contextUpdate.selectedFloorNum ? Number(msg.contextUpdate.selectedFloorNum) : undefined;
+        }
+        if (msg.contextUpdate.uploadedImageUrl !== undefined) {
+          sessionState.uploadedImageUrl = String(msg.contextUpdate.uploadedImageUrl || "");
+        }
+        try {
+          liveSession.sendContextUpdate({
+            systemInstruction: buildRashidApaSystemInstruction(
+              authUser,
+              getDb(),
+              sessionState.activeTab,
+              sessionState.uploadedImageUrl,
+              sessionState.screenContext
+            ),
+          });
+        } catch {
+          // ignore if context update unsupported mid-turn
+        }
+      }
+    };
+
+    const cleanup = () => {
+      if (isClosing) return;
+      isClosing = true;
+      try {
+        liveSession?.close?.();
+      } catch {
+        // ignore
+      }
+      liveSession = null;
+    };
+
+    clientWs.on("message", (raw) => {
+      if (isClosing) return;
+      try {
+        const msg = JSON.parse(raw.toString());
+        if (!liveSession) {
+          if (pendingClientMessages.length < 40) pendingClientMessages.push(msg);
+          return;
+        }
+        handleClientMessage(msg);
+      } catch {
+        // ignore malformed frames
+      }
+    });
+    clientWs.on("close", cleanup);
+    clientWs.on("error", cleanup);
 
     try {
       liveSession = await liveAi.live.connect({
@@ -6540,19 +6767,19 @@ async function startServer() {
               prebuiltVoiceConfig: { voiceName: FEMALE_VOICE_NAME },
             },
           },
-          tools: [{ functionDeclarations: voiceAgentTools }],
-          systemInstruction: buildRashidApaSystemInstruction(
-            authUser,
-            db,
-            sessionState.activeTab,
-            sessionState.uploadedImageUrl,
-            sessionState.screenContext
-          ),
+          tools: [{ functionDeclarations: isCustomerMode ? customerMonitorTools : voiceAgentTools }],
+          systemInstruction: isCustomerMode
+            ? buildCustomerIraSystemInstruction(db, sessionState.customerFilter, sessionState.focusedItemTitle)
+            : buildRashidApaSystemInstruction(
+                authUser,
+                db,
+                sessionState.activeTab,
+                sessionState.uploadedImageUrl,
+                sessionState.screenContext
+              ),
         },
         callbacks: {
-          onopen: () => {
-            sendSafe({ ready: true, voice: FEMALE_VOICE_NAME, persona: "female" });
-          },
+          onopen: () => {},
           onmessage: (message: LiveServerMessage) => {
             const content = message.serverContent;
 
@@ -6575,6 +6802,73 @@ async function startServer() {
             }
 
             if (message.toolCall?.functionCalls && message.toolCall.functionCalls.length > 0) {
+              if (isCustomerMode) {
+                try {
+                  const freshDb = getDb();
+                  const catalog = Array.isArray(freshDb?.catalog) && freshDb.catalog.length > 0 ? freshDb.catalog : defaultDb.catalog;
+                  const responses: any[] = [];
+                  let latestMonitorPayload: any = null;
+
+                  for (const fc of message.toolCall.functionCalls) {
+                    if (fc.name === "update_design_monitor") {
+                      const args = (fc.args || {}) as any;
+                      const normCat = normalizeCustomerMonitorCategory(args.category || sessionState.customerFilter);
+                      sessionState.customerFilter = normCat;
+                      let focusId = args.focusItemId ? String(args.focusItemId) : "";
+                      let matchedItem = focusId ? catalog.find((c: any) => String(c.id).toUpperCase() === focusId.toUpperCase()) : null;
+                      if (!matchedItem && normCat !== "All") {
+                        matchedItem = catalog.find((c: any) => normalizeCustomerMonitorCategory(c.category) === normCat);
+                      }
+                      if (!matchedItem) matchedItem = catalog[0];
+                      if (matchedItem) {
+                        focusId = matchedItem.id;
+                        sessionState.focusedItemTitle = matchedItem.titleBn || "";
+                      }
+
+                      latestMonitorPayload = {
+                        category: normCat,
+                        focusItemId: focusId || undefined,
+                        monitorNote: args.monitorNote ? String(args.monitorNote) : matchedItem?.suggestionBn || "",
+                        estimatedSqFt:
+                          typeof args.estimatedSqFt === "number" && args.estimatedSqFt > 0
+                            ? Number(args.estimatedSqFt)
+                            : undefined,
+                        openPdf: Boolean(args.openPdf),
+                      };
+
+                      responses.push({
+                        id: fc.id,
+                        name: fc.name,
+                        response: {
+                          ok: true,
+                          displayedCategory: normCat,
+                          spotlightTile: matchedItem ? `${matchedItem.titleBn} (৳${matchedItem.pricePerSqFt}/sqft)` : normCat,
+                          openPdf: Boolean(args.openPdf),
+                        },
+                      });
+                    } else {
+                      responses.push({
+                        id: fc.id,
+                        name: fc.name,
+                        response: { ok: false, error: "Unsupported public tool" },
+                      });
+                    }
+                  }
+
+                  liveSession?.sendToolResponse({ functionResponses: responses });
+                  if (latestMonitorPayload) {
+                    sendSafe({
+                      uiAction: {
+                        customerMonitor: latestMonitorPayload,
+                      },
+                    });
+                  }
+                } catch (custToolErr) {
+                  console.error("Customer live monitor tool error:", custToolErr);
+                }
+                return;
+              }
+
               try {
                 const freshDb = getDb();
                 const pendingConfirmation = evaluateSensitiveToolCalls(
@@ -6652,77 +6946,24 @@ async function startServer() {
           },
         },
       });
+      if (isClosing) {
+        try {
+          liveSession?.close?.();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      sendSafe({ ready: true, voice: FEMALE_VOICE_NAME, persona: isCustomerMode ? "ira" : "female", mode });
+      while (pendingClientMessages.length > 0) {
+        handleClientMessage(pendingClientMessages.shift());
+      }
     } catch (connErr: any) {
       console.error("Failed to connect Gemini Live:", connErr);
       sendSafe({ error: "লাইভ ভয়েস শুরু করা যায়নি।" });
       clientWs.close(1011, "Live connect failed");
       return;
     }
-
-    clientWs.on("message", (raw) => {
-      if (!liveSession || isClosing) return;
-      try {
-        const msg = JSON.parse(raw.toString());
-        if (msg.audio) {
-          liveSession.sendRealtimeInput({
-            audio: { data: String(msg.audio), mimeType: "audio/pcm;rate=16000" },
-          });
-        } else if (msg.greet) {
-          liveSession.sendClientContent({
-            turns: [{ role: "user", parts: [{ text: "রশিদ ভাই মাত্র লাইভ ভয়েস চালু করেছেন। নারী কণ্ঠে খুব মিষ্টি ও সংক্ষেপে আসসালামু আলাইকুম দিয়ে জিজ্ঞেস করুন আজ কী সাহায্য করবেন।" }] }],
-            turnComplete: true,
-          });
-        } else if (msg.text) {
-          liveSession.sendClientContent({
-            turns: [{ role: "user", parts: [{ text: String(msg.text) }] }],
-            turnComplete: true,
-          });
-        } else if (msg.contextUpdate) {
-          if (msg.contextUpdate.activeTab) {
-            sessionState.activeTab = String(msg.contextUpdate.activeTab);
-            sessionState.screenContext.activeTab = sessionState.activeTab;
-          }
-          if (msg.contextUpdate.selectedProjectId !== undefined) {
-            sessionState.screenContext.selectedProjectId = msg.contextUpdate.selectedProjectId ? String(msg.contextUpdate.selectedProjectId) : undefined;
-          }
-          if (msg.contextUpdate.selectedFloorNum !== undefined) {
-            sessionState.screenContext.selectedFloorNum = msg.contextUpdate.selectedFloorNum ? Number(msg.contextUpdate.selectedFloorNum) : undefined;
-          }
-          if (msg.contextUpdate.uploadedImageUrl !== undefined) {
-            sessionState.uploadedImageUrl = String(msg.contextUpdate.uploadedImageUrl || "");
-          }
-          try {
-            liveSession.sendContextUpdate({
-              systemInstruction: buildRashidApaSystemInstruction(
-                authUser,
-                getDb(),
-                sessionState.activeTab,
-                sessionState.uploadedImageUrl,
-                sessionState.screenContext
-              ),
-            });
-          } catch {
-            // ignore if context update unsupported mid-turn
-          }
-        }
-      } catch {
-        // ignore malformed frames
-      }
-    });
-
-    const cleanup = () => {
-      if (isClosing) return;
-      isClosing = true;
-      try {
-        liveSession?.close?.();
-      } catch {
-        // ignore
-      }
-      liveSession = null;
-    };
-
-    clientWs.on("close", cleanup);
-    clientWs.on("error", cleanup);
   });
 
   const PORT = Number(process.env.PORT) || 3000;
