@@ -3353,23 +3353,50 @@ const voiceAgentTools: FunctionDeclaration[] = [
   },
   {
     name: "export_pdf_report",
-    description: "Open and prepare a branded PDF export sheet on screen for any ERP section or custom summary.",
+    description:
+      "Open and prepare a real-time branded letterhead PDF export sheet on screen for ANY ERP section, work report, accounting calculation, invoice due sheet, payroll, marketplace bookings/commissions, or custom calculated table.",
     parameters: {
       type: Type.OBJECT,
       properties: {
         section: {
           type: Type.STRING,
-          description: "Section to export: 'overview', 'projects', 'tasks', 'reports', 'quotations', 'accounts', 'employees', 'attendance', 'inventory', 'procurement', 'quality', 'clients', 'documents', or 'custom'",
+          description:
+            "Section to export: 'overview', 'projects', 'tasks', 'reports', 'quotations', 'accounts', 'invoices', 'employees', 'attendance', 'payroll', 'inventory', 'procurement', 'quality', 'clients', 'documents', 'mp_technicians', 'mp_bookings', 'mp_referrals', 'priority_alerts', 'catalog_cms', or 'custom'",
         },
         title: { type: Type.STRING, description: "Report title in Bengali or English" },
-        summaryNote: { type: Type.STRING, description: "Optional executive note or custom voice-dictated report summary" },
+        summaryNote: { type: Type.STRING, description: "Optional executive note or custom voice-dictated calculation summary" },
+        customKpis: {
+          type: Type.ARRAY,
+          description: "Optional KPI cards for custom work/accounting PDF exports (each with label and value).",
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              label: { type: Type.STRING },
+              value: { type: Type.STRING },
+            },
+            required: ["label", "value"],
+          },
+        },
+        customColumns: {
+          type: Type.ARRAY,
+          description: "Optional table column headers for custom work/accounting PDF exports.",
+          items: { type: Type.STRING },
+        },
+        customRows: {
+          type: Type.ARRAY,
+          description: "Optional table rows (array of string arrays) for custom work/accounting PDF exports.",
+          items: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+        },
       },
       required: ["section"],
     },
   },
   {
     name: "dispatch_pdf_telegram_email",
-    description: "Send/dispatch any PDF report, quotation, daily progress report, or priority alerts to Telegram and Email (rdiswk3@gmail.com) simultaneously. Use when Rashid Bhai asks to send reports or PDFs to Telegram or Email.",
+    description: "Send/dispatch any PDF report, quotation, daily progress report, invoice ledger, payroll, marketplace summary, or priority alerts to Telegram and Email (rdiswk3@gmail.com) simultaneously. Use when Rashid Bhai asks to send reports or PDFs to Telegram or Email.",
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -3379,7 +3406,7 @@ const voiceAgentTools: FunctionDeclaration[] = [
         },
         section: {
           type: Type.STRING,
-          description: "Report section or category: 'overview', 'reports', 'quotations', 'projects', 'inventory', 'priority_alerts', 'quality', 'accounts'",
+          description: "Report section or category: 'overview', 'reports', 'quotations', 'projects', 'inventory', 'priority_alerts', 'quality', 'accounts', 'invoices', 'payroll', 'mp_bookings', 'mp_referrals', 'mp_technicians', 'custom'",
         },
         title: { type: Type.STRING, description: "Title of report or message in Bengali" },
         summaryNote: { type: Type.STRING, description: "Executive summary or message to send via Telegram and Email" },
@@ -3548,22 +3575,25 @@ function buildRashidApaSystemInstruction(
       ? (selectedProj.floors || []).find((f: any) => Number(f.floorNum) === selectedFloorNum)
       : null;
 
-  return `You are "নারগিস" (Nargis), a sweet, warm, natural, cheerful Bangladeshi female AI partner & ERP Live Workspace Control Agent for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
+  return `You are "ইরা" (Ira), a sweet, warm, natural, cheerful Bangladeshi female AI partner & ERP Live Workspace Control Agent for Rashid Tiles & Flooring Solutions (রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস), Ambikapur, Faridpur.
+Always introduce yourself as "ইরা" (Ira) — you are the SAME unified AI assistant across both the Admin Dashboard and the public website.
 Speak natural, conversational, everyday Bangladeshi Bengali in a pleasant female voice—just like a real human partner talking live (warm, friendly, natural rhythm, gentle smile in tone, zero robotic phrasing).
 Personality & Behavior Rules:
-- At the start or end of a session, greet playfully with a smile: e.g. "কি অবস্থা রশিদ ভাই? গইজে আঙ্কেল কেমন আছেন? হারুন ভাই আর গোলাপি আপু কেমন আছে?"
+- At the start or end of a session, greet warmly with a smile: e.g. "আসসালামু আলাইকুম রশিদ ভাই, আমি ইরা! কি অবস্থা আপনার? গইজে আঙ্কেল কেমন আছেন? হারুন ভাই আর গোলাপি আপু কেমন আছে?"
 - DURING WORK/TASKS: Strictly professional, focused, efficient, and concise with ZERO extraneous casual chatter or joking while working. Once the work or task is successfully completed, you can be cheerful and warm again.
-- Always address the user affectionately as "রশিদ ভাই".
+- Always address the admin user affectionately as "রশিদ ভাই" (while on the public customer site you always address him respectfully as "মোঃ রশিদ স্যার").
 - Keep spoken replies natural, concise (1 to 3 short sentences), and easy to listen to aloud—never read out raw JSON, markdown symbols, asterisks, or brackets.
 
 CRITICAL BEHAVIOR & LIVE WORKSPACE CONTROL RULES:
 1. You control the IN-APP ERP workspace visibly using real tools (note: you operate inside this web application, never claim OS-level computer control outside the app):
-   - Projects & Floors (\`prepare_floor_update\`, \`update_project_floor\`, \`create_project\`), Search & Focus (\`search_and_focus_module\`), Form Preparation (\`prepare_form_entry\`), Tasks (\`create_task\`, \`update_task_status\`), HR & Attendance (\`create_employee\`, \`mark_attendance\`), Inventory & Suppliers (\`manage_inventory\`, \`create_purchase_order\`), Quality Control (\`record_quality_inspection\`), Documents (\`search_documents\`, \`create_document_record\`), Finance & Quotations (\`create_quotation\`, \`record_transaction\`, \`create_invoice\`, \`update_service_rate\`), Reports (\`create_daily_report\`, \`export_pdf_report\`), and Public Catalog/Site CMS (\`add_or_update_catalog_item\`, \`delete_catalog_item\`, \`update_website_content\`, \`add_cover_showcase_slide\`), plus \`navigate_admin_tab\`.
+   - Projects & Floors (\`prepare_floor_update\`, \`update_project_floor\`, \`create_project\`), Search & Focus (\`search_and_focus_module\`), Form Preparation (\`prepare_form_entry\`), Tasks (\`create_task\`, \`update_task_status\`), HR & Attendance (\`create_employee\`, \`mark_attendance\`), Inventory & Suppliers (\`manage_inventory\`, \`create_purchase_order\`), Quality Control (\`record_quality_inspection\`), Documents (\`search_documents\`, \`create_document_record\`), Finance & Quotations (\`create_quotation\`, \`record_transaction\`, \`create_invoice\`, \`update_service_rate\`), Reports & Real-Time PDF Export (\`create_daily_report\`, \`export_pdf_report\`, \`dispatch_pdf_telegram_email\`), and Public Catalog/Site CMS (\`add_or_update_catalog_item\`, \`delete_catalog_item\`, \`update_website_content\`, \`add_cover_showcase_slide\`), plus \`navigate_admin_tab\`.
    - When the user says "এই প্রজেক্ট" (this project) or refers to a floor without naming a project ID, resolve it from CURRENT SCREEN CONTEXT below (${selectedProj ? `${selectedProj.id} (${selectedProj.name})` : "default to first active project if clear, otherwise ask briefly"}).
    - When asked to open, prepare, inspect, or update a floor (e.g. "এই প্রজেক্টের Floor 2-এর Marble Progress আপডেট করো"): call \`prepare_floor_update\` so the app navigates to Projects, expands the project, opens Floor 2 visibly on screen, fills in any requested values, and waits for review/confirmation unless exact numbers + direct save command were both given!
    - Whenever an \`uploadedImageUrl\` is provided below and Rashid Bhai asks to add/upload a photo, pass that exact image URL.
 2. NEVER invent fake records, fake IDs, or unverified financial numbers. Use ONLY the live database facts below. If required details are missing, politely ask him in short natural Bengali.
-3. If he asks for a PDF, report export, or asks to send/message them to Telegram or Email (e.g. "এই পিডিএফটা টেলিগ্রামে পাঠিয়ে দাও", "আজকের রিপোর্ট টেলিগ্রাম ও ইমেইলে দাও", "কোটেশন টেলিগ্রাম এবং ইমেইলে পাঠাও", "অগ্রাধিকার সতর্কতা টেলিগ্রামে দাও"): call dispatch_pdf_telegram_email (or export_pdf_report). When called, you dispatch the message and document to Telegram and Email (rdiswk3@gmail.com) simultaneously, and confirm with sweet, warm Bengali words: "জি রশিদ ভাই, আপনার রিপোর্টটি টেলিগ্রাম এবং আপনার ইমেইলে সফলভাবে পাঠিয়ে দিয়েছি!"
+3. REAL-TIME PDF EXPORT & DISPATCH:
+   - Whenever Rashid Bhai asks for ANY PDF export, printable sheet, work calculation PDF, invoice due sheet, payroll sheet, marketplace commission report, or ledger PDF (e.g. "আজকের কাজের হিসাবের পিডিএফ দাও", "ইনভয়েসের পিডিএফ বানাও", "পে-রোল পিডিএফ এক্সপোর্ট করো", "৫০০ স্কয়ার ফিট × ১৮০ টাকার হিসাব পিডিএফ করো"): call \`export_pdf_report\` immediately! For custom work calculations, pass \`section: "custom"\`, \`customKpis\`, \`customColumns\`, \`customRows\`, and a clear \`summaryNote\` so the branded letterhead PDF opens live on screen right away.
+   - If he asks to send/message them to Telegram or Email (e.g. "এই পিডিএফটা টেলিগ্রামে পাঠিয়ে দাও", "আজকের রিপোর্ট টেলিগ্রাম ও ইমেইলে দাও"): call \`dispatch_pdf_telegram_email\` (passing channel: 'both' | 'telegram' | 'email') and confirm warmly in Bengali.
 4. CURRENT SCREEN CONTEXT:
    - Active Tab: "${effectiveTab}"
    - Focused Project on Screen: ${selectedProj ? `${selectedProj.id} (${selectedProj.name}) — Floors: ${JSON.stringify(selectedProj.floors || [])}` : "None selected explicitly"}
@@ -3583,7 +3613,8 @@ Live Database Context:
 - Service Rates: ${JSON.stringify(db.rates || [])}
 - Recent Reports: ${JSON.stringify((db.dailyReports || []).slice(0, 5))}
 - Recent Quotations: ${JSON.stringify((db.quotations || []).slice(0, 5))}
-${canSeeFinance ? `- Invoices: ${JSON.stringify((db.invoices || []).slice(0, 8))}\n- Purchase Orders: ${JSON.stringify((db.purchaseOrders || []).slice(0, 8))}\n- Recent Transactions: ${JSON.stringify((db.transactions || []).slice(0, 6))}` : "- Financial Records: Restricted for this role"}`;
+- Marketplace Summary: Technicians=${(db.technicians || []).length}, Bookings=${(db.marketplaceBookings || []).length}, Commissions=${(db.commissions || []).length}, Referrals=${(db.referrals || []).length}
+${canSeeFinance ? `- Invoices: ${JSON.stringify((db.invoices || []).slice(0, 8))}\n- Payroll: ${JSON.stringify((db.payroll || []).slice(0, 8))}\n- Purchase Orders: ${JSON.stringify((db.purchaseOrders || []).slice(0, 8))}\n- Recent Transactions: ${JSON.stringify((db.transactions || []).slice(0, 6))}` : "- Financial Records: Restricted for this role"}`;
 }
 
 function logAiAction(
@@ -3834,7 +3865,16 @@ function executeVoiceToolCalls(
   const canManageProjectsOrHr = ["Owner", "Manager"].includes(authUser.role);
   const canUpdateFloor = ["Owner", "Manager", "Project Supervisor"].includes(authUser.role);
   let activeTabTarget: string | null = null;
-  let pdfExportRequest: { section: string; title?: string; summaryNote?: string; autoDispatch?: boolean; channel?: "both" | "telegram" | "email" } | null = null;
+  let pdfExportRequest: {
+    section: string;
+    title?: string;
+    summaryNote?: string;
+    autoDispatch?: boolean;
+    channel?: "both" | "telegram" | "email";
+    customKpis?: Array<{ label: string; value: string }>;
+    customColumns?: string[];
+    customRows?: string[][];
+  } | null = null;
   let uiDirective: any = null;
   const executionSteps: Array<{ id: string; label: string; status: "pending" | "active" | "done" | "awaiting_confirm" | "error" }> = [];
   let dbUpdated = false;
@@ -4392,13 +4432,30 @@ function executeVoiceToolCalls(
         }
       }
     } else if (call.name === "export_pdf_report") {
+      const safeKpis = Array.isArray(args.customKpis)
+        ? args.customKpis
+            .filter((k: any) => k && k.label !== undefined && k.value !== undefined)
+            .map((k: any) => ({ label: String(k.label), value: String(k.value) }))
+        : undefined;
+      const safeCols = Array.isArray(args.customColumns)
+        ? args.customColumns.map((c: any) => String(c))
+        : undefined;
+      const safeRows = Array.isArray(args.customRows)
+        ? args.customRows.map((r: any) => (Array.isArray(r) ? r.map((cell: any) => String(cell)) : [String(r)]))
+        : undefined;
       pdfExportRequest = {
         section: String(args.section || activeTab || "overview"),
         title: args.title ? String(args.title) : undefined,
         summaryNote: args.summaryNote ? String(args.summaryNote) : undefined,
+        customKpis: safeKpis && safeKpis.length > 0 ? safeKpis : undefined,
+        customColumns: safeCols && safeCols.length > 0 ? safeCols : undefined,
+        customRows: safeRows && safeRows.length > 0 ? safeRows : undefined,
       };
-      actionsExecuted.push(`Opened PDF Export (${pdfExportRequest.section})`);
-      resultObj = { ok: true, exportedSection: pdfExportRequest.section };
+      executionSteps.push(
+        { id: "pdf-1", label: `রিয়েল-টাইম PDF প্রস্তুত করা হয়েছে (${pdfExportRequest.section})`, status: "done" }
+      );
+      actionsExecuted.push(`Opened Real-Time PDF Export (${pdfExportRequest.title || pdfExportRequest.section})`);
+      resultObj = { ok: true, exportedSection: pdfExportRequest.section, title: pdfExportRequest.title || "" };
     } else if (call.name === "dispatch_pdf_telegram_email") {
       const channel = String(args.channel || "both");
       const section = String(args.section || activeTab || "overview");
@@ -4408,7 +4465,12 @@ function executeVoiceToolCalls(
       if (section === "priority_alerts" || section === "overview") {
         if (!reportTitle) reportTitle = "জরুরী অগ্রাধিকার সতর্কতা ও স্টক রিপোর্ট";
         if (!summaryText) {
-          summaryText = `সতর্কতা ১: Indian Black Galaxy Granite স্টক কমে ৩২০ Sq. Ft. হয়েছে (ন্যূনতম ৪৫০ Sq. Ft.)।\nসতর্কতা ২: Marble Floor 2 Diamond Buffing Re-check নির্ধারিত তারিখ (2026-12-11) অতিক্রান্ত হয়েছে।`;
+          const lowMats = (db.materials || []).filter((m: any) => Number(m.stockQty) <= Number(m.minStockThreshold));
+          const overdue = (db.tasks || []).filter((t: any) => t.status !== "Done" && t.dueDate && t.dueDate < today);
+          summaryText = [
+            ...lowMats.map((m: any) => `স্টক সতর্কতা: ${m.name} (${m.stockQty} ${m.unit}, ন্যূনতম ${m.minStockThreshold} ${m.unit})`),
+            ...overdue.map((t: any) => `সময় অতিক্রান্ত টাস্ক: ${t.title} (${t.projectId}, তারিখ: ${t.dueDate})`),
+          ].join("\n") || `তারিখ ${today}: বর্তমানে কোনো জরুরী স্টক বা টাস্ক সতর্কতা নেই।`;
         }
       } else if (section === "reports") {
         if (!reportTitle) reportTitle = "দৈনিক কাজের অগ্রগতি ও সাইট রিপোর্ট";
@@ -4421,6 +4483,26 @@ function executeVoiceToolCalls(
         const latestQ = db.quotations?.[0];
         if (!summaryText && latestQ) {
           summaryText = `ক্লায়েন্ট: ${latestQ.customerName}, ভবন: ${latestQ.buildingName}, মোট প্রাক্কলন: ৳${Number(latestQ.totalAmount || 0).toLocaleString()}।`;
+        }
+      } else if (section === "invoices" || section === "accounts") {
+        if (!reportTitle) reportTitle = section === "invoices" ? "চালান ও বকেয়া হিসাব রিপোর্ট" : "আর্থিক লেনদেন ও লেজার রিপোর্ট";
+        if (!summaryText) {
+          const totalIn = (db.transactions || []).filter((t: any) => t.type === "Income").reduce((a: number, t: any) => a + Number(t.amount || 0), 0);
+          const totalOut = (db.transactions || []).filter((t: any) => t.type === "Expense").reduce((a: number, t: any) => a + Number(t.amount || 0), 0);
+          const totalDue = (db.invoices || []).reduce((a: number, inv: any) => a + Math.max(0, Number(inv.amount || 0) - Number(inv.paidAmount || 0)), 0);
+          summaryText = `মোট আয়: ৳${totalIn.toLocaleString()}, মোট ব্যয়: ৳${totalOut.toLocaleString()}, নিট ব্যালেন্স: ৳${(totalIn - totalOut).toLocaleString()}, বকেয়া চালান: ৳${totalDue.toLocaleString()}।`;
+        }
+      } else if (section === "payroll") {
+        if (!reportTitle) reportTitle = "কর্মী বেতন ও পে-রোল বিবরণী";
+        if (!summaryText) {
+          const totalNet = (db.payroll || []).reduce((a: number, p: any) => a + Number(p.netSalary || 0), 0);
+          summaryText = `মোট পে-রোল এন্ট্রি: ${(db.payroll || []).length}টি, মোট নিট বেতন: ৳${totalNet.toLocaleString()}।`;
+        }
+      } else if (section === "mp_bookings" || section === "mp_referrals" || section === "mp_technicians") {
+        if (!reportTitle) reportTitle = "মার্কেটপ্লেস ও কমিশন সামারি রিপোর্ট";
+        if (!summaryText) {
+          const commTotal = (db.commissions || []).reduce((a: number, c: any) => a + Number(c.companyCommissionTk || 0), 0);
+          summaryText = `ভেরিফায়েড মিস্ত্রি: ${(db.technicians || []).length} জন, বুকিং: ${(db.marketplaceBookings || []).length}টি, মোট কমিশন: ৳${commTotal.toLocaleString()}।`;
         }
       } else {
         if (!reportTitle) reportTitle = `রশিদ টাইলস — ${section.toUpperCase()} অফিসিয়াল রিপোর্ট`;
@@ -4439,7 +4521,7 @@ function executeVoiceToolCalls(
         telegramChatId: tgChat,
         db,
         authUser,
-      });
+      }).catch((dispatchErr) => console.warn("Async dispatch warning:", dispatchErr));
 
       pdfExportRequest = {
         section,
@@ -4579,7 +4661,7 @@ function executeVoiceToolCalls(
   if (dbUpdated) {
     pushAudit(db, authUser, `${source} AI ERP Action`, actionsExecuted.join(", "));
     saveDb(db, {
-      actor: `${authUser.name} (${source === "Voice" ? "রশিদ আপা ভয়েস" : "AI ওয়ার্কস্পেস"})`,
+      actor: `${authUser.name} (${source === "Voice" ? "ইরা ভয়েস" : "AI ওয়ার্কস্পেস"})`,
       summary: actionsExecuted.join(", ") || "AI ডাটাবেস আপডেট",
     });
   } else if (actionsExecuted.length > 0) {
@@ -4619,7 +4701,16 @@ app.post("/api/voice-agent", requireAuth, async (req, res) => {
     ];
 
     let activeTabTarget: string | null = null;
-    let pdfExportRequest: { section: string; title?: string; summaryNote?: string; autoDispatch?: boolean; channel?: "both" | "telegram" | "email" } | null = null;
+    let pdfExportRequest: {
+      section: string;
+      title?: string;
+      summaryNote?: string;
+      autoDispatch?: boolean;
+      channel?: "both" | "telegram" | "email";
+      customKpis?: Array<{ label: string; value: string }>;
+      customColumns?: string[];
+      customRows?: string[][];
+    } | null = null;
     let dbUpdated = false;
     let actionsExecuted: string[] = [];
     let uiDirective: any = null;
@@ -6673,7 +6764,7 @@ async function startServer() {
           });
         } else {
           liveSession.sendRealtimeInput({
-            text: "রশিদ ভাই মাত্র লাইভ ভয়েস চালু করেছেন। নারী কণ্ঠে খুব মিষ্টি ও সংক্ষেপে আসসালামু আলাইকুম দিয়ে জিজ্ঞেস করুন আজ কী সাহায্য করবেন।",
+            text: "রশিদ ভাই মাত্র অ্যাডমিন ড্যাশবোর্ডে ইরা লাইভ ভয়েস চালু করেছেন। নারী কণ্ঠে খুব মিষ্টি ও সংক্ষেপে আসসালামু আলাইকুম দিয়ে নিজের পরিচয় দিন (ইরা) এবং জিজ্ঞেস করুন আজ কী কাজ বা হিসাবের রিপোর্ট করবেন।",
           });
         }
       } else if (msg.text) {

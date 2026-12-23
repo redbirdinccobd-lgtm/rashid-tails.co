@@ -3568,10 +3568,10 @@ function PrivateAdminPortal({
   ]);
   const [pendingConfirmAction, setPendingConfirmAction] = useState<PendingConfirmation | null>(null);
 
-  // Real-Time Bengali Live Voice Agent ("রশিদ আপা")
+  // Real-Time Bengali Live Voice Agent ("ইরা")
   const [voiceDockOpen, setVoiceDockOpen] = useState(false);
   const [voiceMessages, setVoiceMessages] = useState<VoiceMessageItem[]>([
-    { role: "assistant", text: "আসসালামু আলাইকুম রশিদ ভাই, আমি নারগিস — বলুন আজ কী সাহায্য করবো?" }
+    { role: "assistant", text: "আসসালামু আলাইকুম রশিদ ভাই, আমি ইরা — বলুন আজ কী কাজ বা হিসাবের রিপোর্ট করবেন?" }
   ]);
   const [voiceListening, setVoiceListening] = useState(false);
   const [voiceThinking, setVoiceThinking] = useState(false);
@@ -3832,10 +3832,200 @@ function PrivateAdminPortal({
   }, []);
 
   const openPdfExport = useCallback(
-    (section: string, customTitle?: string, customNote?: string) => {
+    (
+      section: string,
+      customTitle?: string,
+      customNote?: string,
+      extra?: {
+        kpis?: Array<{ label: string; value: string }>;
+        columns?: string[];
+        rows?: string[][];
+      }
+    ) => {
       if (!adminDb) return;
       const nowStr = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-      const sec = section === "voice" || section === "ai" || section === "urls" || section === "owner" ? "overview" : section;
+      const sec =
+        section === "voice" || section === "ai" || section === "urls" || section === "owner" || section === "secret_vault"
+          ? "overview"
+          : section;
+
+      if (sec === "custom") {
+        const hasCustomTable =
+          Array.isArray(extra?.columns) &&
+          extra!.columns.length > 0 &&
+          Array.isArray(extra?.rows) &&
+          extra!.rows.length > 0;
+        const projects = adminDb.projects || [];
+        const totalIn = (adminDb.transactions || [])
+          .filter((t: any) => t.type === "Income")
+          .reduce((a: number, t: any) => a + Number(t.amount || 0), 0);
+        const totalOut = (adminDb.transactions || [])
+          .filter((t: any) => t.type === "Expense")
+          .reduce((a: number, t: any) => a + Number(t.amount || 0), 0);
+        setPdfExportData({
+          title: customTitle || "রশিদ টাইলস — কাস্টম কাজের হিসাব ও রিপোর্ট",
+          subtitle: "ইরা লাইভ ভয়েস এজেন্ট কর্তৃক রিয়েল-টাইম প্রস্তুতকৃত লেটারহেড",
+          generatedAt: nowStr,
+          kpis:
+            Array.isArray(extra?.kpis) && extra!.kpis.length > 0
+              ? extra!.kpis.map((k) => ({ label: String(k.label || ""), value: String(k.value || "") }))
+              : [
+                  { label: "সক্রিয় প্রজেক্ট", value: `${projects.length}টি` },
+                  { label: "মোট আয়", value: `৳ ${totalIn.toLocaleString()}` },
+                  { label: "মোট ব্যয়", value: `৳ ${totalOut.toLocaleString()}` },
+                  { label: "নিট ব্যালেন্স", value: `৳ ${(totalIn - totalOut).toLocaleString()}` },
+                ],
+          columns: hasCustomTable ? extra!.columns!.map(String) : ["বিবরণ", "তথ্য / মান"],
+          rows: hasCustomTable
+            ? extra!.rows!.map((r) => (Array.isArray(r) ? r.map(String) : [String(r)]))
+            : [
+                ["রিপোর্ট শিরোনাম", customTitle || "কাস্টম কাজের হিসাব"],
+                ["বিস্তারিত বিবরণ", customNote || "লাইভ ভয়েস নির্দেশনা অনুযায়ী প্রস্তুতকৃত সারাংশ।"],
+                ["সক্রিয় প্রজেক্ট সংখ্যা", `${projects.length}টি`],
+                ["মোট কর্মী", `${(adminDb.employees || []).length} জন`],
+                ["নিট ক্যাশ ব্যালেন্স", `৳ ${(totalIn - totalOut).toLocaleString()}`],
+              ],
+          summaryNote: customNote || "লাইভ এজেন্ট ইরা কর্তৃক প্রস্তুতকৃত অফিসিয়াল কাস্টম রিপোর্ট।",
+        });
+        return;
+      }
+
+      if (sec === "invoices") {
+        const invs = adminDb.invoices || [];
+        const totalBilled = invs.reduce((a: number, inv: any) => a + Number(inv.amount || 0), 0);
+        const totalPaid = invs.reduce((a: number, inv: any) => a + Number(inv.paidAmount || 0), 0);
+        const totalDue = Math.max(0, totalBilled - totalPaid);
+        setPdfExportData({
+          title: customTitle || "ইনভয়েস ও বকেয়া বিল বিবরণী (Invoices & Dues)",
+          subtitle: "ক্লায়েন্ট বিলিং, পরিশোধিত অর্থ ও মোট বকেয়া হিসাব",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "মোট ইনভয়েস", value: `${invs.length}টি` },
+            { label: "মোট বিল", value: `৳ ${totalBilled.toLocaleString()}` },
+            { label: "পরিশোধিত", value: `৳ ${totalPaid.toLocaleString()}` },
+            { label: "মোট বকেয়া", value: `৳ ${totalDue.toLocaleString()}` },
+          ],
+          columns: ["আইডি ও তারিখ", "ক্লায়েন্ট ও প্রজেক্ট", "শিরোনাম", "মোট বিল", "পরিশোধিত", "বকেয়া ও স্ট্যাটাস"],
+          rows: invs.map((inv: any) => {
+            const due = Math.max(0, Number(inv.amount || 0) - Number(inv.paidAmount || 0));
+            return [
+              `${inv.id} (${inv.date || "-"})`,
+              `${inv.clientName || "-"} (${inv.projectId || "-"})`,
+              inv.title || "-",
+              `৳ ${Number(inv.amount || 0).toLocaleString()}`,
+              `৳ ${Number(inv.paidAmount || 0).toLocaleString()}`,
+              `৳ ${due.toLocaleString()} · ${inv.status || "-"}`,
+            ];
+          }),
+          summaryNote: customNote,
+        });
+        return;
+      }
+
+      if (sec === "payroll") {
+        const prs = adminDb.payroll || [];
+        const totalNet = prs.reduce((a: number, p: any) => a + Number(p.netSalary || 0), 0);
+        const pendingCnt = prs.filter((p: any) => p.status !== "Paid").length;
+        setPdfExportData({
+          title: customTitle || "মাসিক বেতন ও পে-রোল বিবরণী (Staff Payroll)",
+          subtitle: "কর্মী ও মিস্ত্রিদের মূল বেতন, বোনাস, কর্তন ও নিট প্রদেয়",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "পে-রোল এন্ট্রি", value: `${prs.length}টি` },
+            { label: "মোট নিট বেতন", value: `৳ ${totalNet.toLocaleString()}` },
+            { label: "বকেয়া/অপরিশোধিত", value: `${pendingCnt}টি` },
+          ],
+          columns: ["আইডি ও মাস", "কর্মী", "মূল বেতন", "বোনাস", "কর্তন", "নিট বেতন ও স্ট্যাটাস"],
+          rows: prs.map((p: any) => [
+            `${p.id} (${p.month || "-"})`,
+            `${p.employeeName || "-"} (${p.employeeId || "-"})`,
+            `৳ ${Number(p.baseSalary || 0).toLocaleString()}`,
+            `৳ ${Number(p.bonus || 0).toLocaleString()}`,
+            `৳ ${Number(p.deductions || 0).toLocaleString()}`,
+            `৳ ${Number(p.netSalary || 0).toLocaleString()} · ${p.status || "-"}`,
+          ]),
+          summaryNote: customNote,
+        });
+        return;
+      }
+
+      if (sec === "mp_technicians" || sec === "technicians") {
+        const techs = adminDb.technicians || [];
+        const verified = techs.filter((t: any) => t.verificationStatus === "Verified").length;
+        setPdfExportData({
+          title: customTitle || "মার্কেটপ্লেস ভেরিফায়েড টেকনিশিয়ান ডিরেক্টরি",
+          subtitle: "নিবন্ধিত ও যাচাইকৃত টাইলস মিস্ত্রিদের তালিকা ও মেম্বারশিপ তথ্য",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "মোট টেকনিশিয়ান", value: `${techs.length} জন` },
+            { label: "ভেরিফায়েড", value: `${verified} জন` },
+          ],
+          columns: ["আইডি ও মেম্বারশিপ", "নাম ও মোবাইল", "জেলা ও উপজেলা", "অভিজ্ঞতা ও রেট", "সম্পন্ন কাজ ও রেটিং", "অবস্থা"],
+          rows: techs.map((t: any) => [
+            `${t.id} / ${t.membershipId || "-"}`,
+            `${t.fullNameBn || t.fullName || "-"} (${t.phone || "-"})`,
+            `${t.district || "-"}, ${t.upazila || "-"}`,
+            `${t.experienceYears || 0} বছর · ৳${t.ratePerSqFt || 0}/sqft`,
+            `${t.completedJobsCount || 0}টি · ⭐${t.ratingAverage || 0}`,
+            `${t.verificationStatus || "-"} (${t.cardStatus || "-"})`,
+          ]),
+          summaryNote: customNote,
+        });
+        return;
+      }
+
+      if (sec === "mp_bookings" || sec === "marketplace" || sec === "commissions") {
+        const bks = adminDb.marketplaceBookings || [];
+        const comms = adminDb.commissions || [];
+        const totalQuote = bks.reduce((a: number, b: any) => a + Number(b.quotationTotalTk || 0), 0);
+        const totalComm = comms.reduce((a: number, c: any) => a + Number(c.companyCommissionTk || 0), 0);
+        setPdfExportData({
+          title: customTitle || "মার্কেটপ্লেস বুকিং ও কমিশন রিপোর্ট",
+          subtitle: "গ্রাহক বুকিং, টেকনিশিয়ান অ্যাসাইনমেন্ট ও কোম্পানি কমিশন হিসাব",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "মোট বুকিং", value: `${bks.length}টি` },
+            { label: "মোট কোটেশন মূল্য", value: `৳ ${totalQuote.toLocaleString()}` },
+            { label: "কোম্পানি কমিশন", value: `৳ ${totalComm.toLocaleString()}` },
+          ],
+          columns: ["বুকিং আইডি ও তারিখ", "গ্রাহক ও জেলা", "ক্যাটাগরি ও মাপ", "টেকনিশিয়ান", "কোটেশন মূল্য", "স্ট্যাটাস"],
+          rows: bks.map((b: any) => [
+            `${b.id} (${b.createdAt ? String(b.createdAt).slice(0, 10) : "-"})`,
+            `${b.customerName || "-"} (${b.customerPhone || "-"}) · ${b.district || "-"}`,
+            `${b.category || "-"} (${Number(b.estimatedAreaSqFt || 0).toLocaleString()} sq ft)`,
+            b.assignedTechnicianName || "অনির্ধারিত",
+            `৳ ${Number(b.quotationTotalTk || 0).toLocaleString()}`,
+            b.status || "-",
+          ]),
+          summaryNote: customNote,
+        });
+        return;
+      }
+
+      if (sec === "mp_referrals" || sec === "referrals") {
+        const refs = adminDb.referrals || [];
+        const totalReward = refs.reduce((a: number, r: any) => a + Number(r.rewardAmountTk || 0), 0);
+        setPdfExportData({
+          title: customTitle || "গ্রাহক রেফারেল ও রিওয়ার্ড রিপোর্ট",
+          subtitle: "রেফারেল কোড, রেফারকৃত গ্রাহক ও প্রাপ্য বোনাস বিবরণী",
+          generatedAt: nowStr,
+          kpis: [
+            { label: "মোট রেফারেল", value: `${refs.length}টি` },
+            { label: "মোট রিওয়ার্ড", value: `৳ ${totalReward.toLocaleString()}` },
+          ],
+          columns: ["রেফারেল কোড", "রেফারকারী", "নতুন গ্রাহক", "বুকিং ও কাজ মূল্য", "রিওয়ার্ড পরিমাণ", "স্ট্যাটাস"],
+          rows: refs.map((r: any) => [
+            `${r.referralCode || r.id}`,
+            r.referrerName || "-",
+            r.referredCustomerName || "-",
+            `${r.bookingId || "-"} · ৳ ${Number(r.qualifyingJobValueTk || 0).toLocaleString()}`,
+            `৳ ${Number(r.rewardAmountTk || 0).toLocaleString()} (${r.rewardType || "-"})`,
+            r.status || "-",
+          ]),
+          summaryNote: customNote,
+        });
+        return;
+      }
 
       if (sec === "priority_alerts") {
         const todayStr = new Date().toISOString().split("T")[0];
@@ -4159,15 +4349,22 @@ function PrivateAdminPortal({
 
   const downloadPdfReportHtml = () => {
     if (!pdfExportData) return;
-    const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${pdfExportData.title}</title>
+    const esc = (val: unknown) =>
+      String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    const html = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${esc(pdfExportData.title)}</title>
     <style>body{font-family:'Hind Siliguri',sans-serif;padding:32px;color:#0f172a;background:#fff}h1{margin:0 0 4px;font-size:20px}.sub{color:#475569;font-size:13px;margin-bottom:20px}.kpis{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}.kpi{border:1px solid #cbd5e1;padding:10px 14px;border-radius:8px;min-width:140px}.kpi small{display:block;color:#64748b;font-size:11px}.kpi strong{font-size:16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left}th{background:#102B4E;color:#fff}.note{margin-top:18px;padding:12px;background:#f8fafc;border-left:3px solid #C49336;font-size:12px}</style>
     </head><body>
     <h1>রশিদ টাইলস অ্যান্ড ফ্লোরিং সলিউশনস</h1>
-    <div class="sub">${pdfExportData.title} · ${pdfExportData.generatedAt} · মোবাইল: +8801721942124</div>
-    <div class="kpis">${pdfExportData.kpis.map(k => `<div class="kpi"><small>${k.label}</small><strong>${k.value}</strong></div>`).join("")}</div>
-    <table><thead><tr>${pdfExportData.columns.map(c => `<th>${c}</th>`).join("")}</tr></thead>
-    <tbody>${pdfExportData.rows.map(r => `<tr>${r.map(cell => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>
-    ${pdfExportData.summaryNote ? `<div class="note"><strong>নোট:</strong> ${pdfExportData.summaryNote}</div>` : ""}
+    <div class="sub">${esc(pdfExportData.title)} · ${esc(pdfExportData.generatedAt)} · মোবাইল: +8801721942124</div>
+    <div class="kpis">${pdfExportData.kpis.map(k => `<div class="kpi"><small>${esc(k.label)}</small><strong>${esc(k.value)}</strong></div>`).join("")}</div>
+    <table><thead><tr>${pdfExportData.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${pdfExportData.rows.map(r => `<tr>${r.map(cell => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    ${pdfExportData.summaryNote ? `<div class="note"><strong>নোট:</strong> ${esc(pdfExportData.summaryNote)}</div>` : ""}
     </body></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -4272,7 +4469,7 @@ function PrivateAdminPortal({
   const [dispatchNotification, setDispatchNotification] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const dispatchReportViaTelegramAndEmail = useCallback(
-    async (customSection?: string, customNote?: string, customTitle?: string) => {
+    async (customSection?: string, customNote?: string, customTitle?: string, channel: "both" | "telegram" | "email" = "both") => {
       setDispatchingReport(true);
       setDispatchNotification(null);
       try {
@@ -4290,7 +4487,7 @@ function PrivateAdminPortal({
             section: sec,
             title,
             summaryNote: note,
-            channel: "both"
+            channel
           })
         });
         const data = await res.json();
@@ -4302,7 +4499,12 @@ function PrivateAdminPortal({
         } else {
           setDispatchNotification({
             type: "success",
-            text: `সফলভাবে টেলিগ্রাম ও ইমেইলে (${data.dispatch?.recipientEmail || "rdiswk3@gmail.com"}) পাঠানো হয়েছে!`
+            text:
+              channel === "telegram"
+                ? "সফলভাবে টেলিগ্রামে রিপোর্ট পাঠানো হয়েছে!"
+                : channel === "email"
+                ? `সফলভাবে ইমেইলে (${data.dispatch?.recipientEmail || "rdiswk3@gmail.com"}) পাঠানো হয়েছে!`
+                : `সফলভাবে টেলিগ্রাম ও ইমেইলে (${data.dispatch?.recipientEmail || "rdiswk3@gmail.com"}) পাঠানো হয়েছে!`
           });
           setTimeout(() => setDispatchNotification(null), 7000);
         }
@@ -4342,16 +4544,25 @@ function PrivateAdminPortal({
         setPendingConfirmAction(action.requiresConfirmation);
       }
       if (action.pdfExportRequest) {
+        const req = action.pdfExportRequest;
         openPdfExport(
-          action.pdfExportRequest.section,
-          action.pdfExportRequest.title,
-          action.pdfExportRequest.summaryNote
+          req.section,
+          req.title,
+          req.summaryNote,
+          req.customKpis || req.customColumns || req.customRows
+            ? {
+                kpis: req.customKpis,
+                columns: req.customColumns,
+                rows: req.customRows,
+              }
+            : undefined
         );
-        if (action.pdfExportRequest.autoDispatch) {
+        if (req.autoDispatch) {
           dispatchReportViaTelegramAndEmail(
-            action.pdfExportRequest.section,
-            action.pdfExportRequest.summaryNote,
-            action.pdfExportRequest.title
+            req.section,
+            req.summaryNote,
+            req.title,
+            req.channel || "both"
           );
         }
       }
@@ -5165,7 +5376,7 @@ function PrivateAdminPortal({
             className="w-full min-h-[42px] py-2 bg-gradient-to-r from-[#0F3556] to-[#124B64] hover:from-[#14446E] hover:to-[#165C7A] text-white text-xs font-bold rounded-xl border border-sky-400/40 flex items-center justify-center gap-2 shadow-md"
           >
             <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4 text-[#D6AE55]" />
-            <span>নারগিস (লাইভ ভয়েস)</span>
+            <span>ইরা (লাইভ ভয়েস)</span>
           </button>
           <button
             type="button"
@@ -5232,7 +5443,29 @@ function PrivateAdminPortal({
               </nav>
             </div>
 
-            <div className="pt-4 mt-4 border-t border-white/10 space-y-2">
+            <div className="pt-4 mt-4 border-t border-white/10 space-y-2 pb-safe">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  activateVoiceAgent();
+                }}
+                className="w-full min-h-[44px] bg-gradient-to-r from-[#0F3556] to-[#124B64] text-white text-xs font-bold rounded-xl border border-sky-400/40 flex items-center justify-center gap-2"
+              >
+                <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4 text-[#D6AE55]" />
+                <span>ইরা (লাইভ ভয়েস)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileDrawerOpen(false);
+                  openPdfExport(adminTab);
+                }}
+                className="w-full min-h-[44px] bg-[#D6AE55] text-[#080E1C] text-xs font-bold rounded-xl flex items-center justify-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                <span>PDF রিপোর্ট এক্সপোর্ট</span>
+              </button>
               <button type="button" onClick={() => navigate("/")} className="w-full min-h-[44px] bg-[#121B30] text-white text-xs font-semibold rounded-xl">
                 পাবলিক ওয়েবসাইট
               </button>
@@ -5245,14 +5478,14 @@ function PrivateAdminPortal({
       )}
 
       {/* Main Responsive Workspace */}
-      <main className="no-print flex-1 p-3 sm:p-5 lg:p-8 overflow-y-auto space-y-5 pb-32 lg:pb-16 relative z-10">
+      <main className="no-print flex-1 min-w-0 p-3 sm:p-5 lg:p-8 overflow-y-auto space-y-5 pb-32 lg:pb-16 relative z-10">
         {/* Sticky Mobile/Desktop App Header */}
-        <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 bg-[#0B1224]/92 backdrop-blur-xl border border-[#D6AE55]/25 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-[#0B1224]/92 backdrop-blur-xl border border-[#D6AE55]/25 rounded-2xl px-2.5 sm:px-4 py-2 sm:py-2.5 shadow-lg">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#121B30] border border-white/10 text-white"
+              className="lg:hidden min-h-[42px] min-w-[42px] shrink-0 flex items-center justify-center rounded-xl bg-[#121B30] border border-white/10 text-white"
               aria-label="Open Navigation Menu"
             >
               <Menu className="w-5 h-5 text-[#D6AE55]" />
@@ -5261,13 +5494,13 @@ function PrivateAdminPortal({
               <button
                 type="button"
                 onClick={() => setAdminTab("overview")}
-                className="min-h-[40px] px-2.5 rounded-xl bg-[#121B30] border border-white/10 text-xs text-[#D6AE55] font-semibold inline-flex items-center gap-1"
+                className="min-h-[40px] px-2.5 shrink-0 rounded-xl bg-[#121B30] border border-white/10 text-xs text-[#D6AE55] font-semibold inline-flex items-center gap-1"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">ওভারভিউ</span>
               </button>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="text-xs sm:text-sm font-bold text-white truncate">{currentTabTitle}</div>
               <div className="text-[10px] sm:text-[11px] text-[#A7B2C7] truncate">
                 {currentUser.name} ({currentUser.role})
@@ -5275,19 +5508,21 @@ function PrivateAdminPortal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={activateVoiceAgent}
-              className="min-h-[42px] px-3 py-2 bg-gradient-to-r from-sky-700 to-emerald-700 hover:from-sky-600 hover:to-emerald-600 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow"
+              aria-label="ইরা লাইভ ভয়েস"
+              className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3 py-2 bg-gradient-to-r from-sky-700 to-emerald-700 hover:from-sky-600 hover:to-emerald-600 text-white text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 shadow"
             >
               <LiveWaveIcon active={voiceDockOpen} className="w-4 h-4" />
-              <span className="hidden sm:inline">{voiceDockOpen ? "লাইভ ভয়েস চলছে" : "নারগিস (ভয়েস)"}</span>
+              <span className="hidden sm:inline">{voiceDockOpen ? "লাইভ ভয়েস চলছে" : "ইরা (ভয়েস)"}</span>
             </button>
             <button
               type="button"
               onClick={() => openPdfExport(adminTab)}
-              className="min-h-[42px] px-3 py-2 bg-[#D6AE55] hover:bg-[#E2C070] text-[#080E1C] text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow"
+              aria-label="PDF রিপোর্ট"
+              className="min-h-[40px] min-w-[40px] px-2.5 sm:px-3 py-2 bg-[#D6AE55] hover:bg-[#E2C070] text-[#080E1C] text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5 shadow"
             >
               <Printer className="w-4 h-4" />
               <span className="hidden sm:inline">PDF</span>
@@ -6510,21 +6745,21 @@ gcloud run deploy rashid-tiles-platform \\
 
       {/* UNIVERSAL BRANDED PDF EXPORT MODAL & PRINT SHEET */}
       {pdfExportData && (
-        <div className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
-          <div id="letterhead-sheet-container" className="relative print-only-sheet bg-white text-slate-900 rounded-2xl max-w-4xl w-full p-6 md:p-8 shadow-2xl space-y-6 overflow-hidden">
+        <div className="fixed inset-0 z-[70] bg-black/80 flex items-start sm:items-center justify-center p-2 sm:p-4 overflow-y-auto print:static print:bg-white print:p-0">
+          <div id="letterhead-sheet-container" className="relative print-only-sheet bg-white text-slate-900 rounded-2xl max-w-4xl w-full p-4 sm:p-6 md:p-8 max-h-[96vh] overflow-y-auto print:max-h-none print:overflow-visible shadow-2xl space-y-5 sm:space-y-6">
             {/* Background Branding Watermark */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-4 z-0">
-              <img src={OFFICIAL_LOGO} alt="" className="w-[420px] h-[420px] object-contain select-none" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06] z-0">
+              <img src={OFFICIAL_LOGO} alt="" className="w-[320px] sm:w-[420px] h-[320px] sm:h-[420px] object-contain select-none" />
             </div>
 
-            <div className="no-print relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+            <div className="no-print relative z-10 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-4">
               <div className="text-sm font-bold text-[#102B4E]">অফিসিয়াল লেটারহেড ও প্রিভিউ</div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   disabled={dispatchingReport}
                   onClick={() => dispatchReportViaTelegramAndEmail()}
-                  className="px-4 py-2 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow disabled:opacity-50 transition-all"
+                  className="min-h-[38px] px-3 sm:px-4 py-2 bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow disabled:opacity-50 transition-all"
                   title="টেলিগ্রাম ও ইমেইল (rdiswk3@gmail.com)-এ এই রিপোর্টটি সরাসরি পাঠিয়ে দিন"
                 >
                   <Send className={`w-3.5 h-3.5 ${dispatchingReport ? "animate-pulse" : ""}`} />
@@ -6533,23 +6768,23 @@ gcloud run deploy rashid-tiles-platform \\
                 <button
                   type="button"
                   onClick={downloadPdfReportPng}
-                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow"
+                  className="min-h-[38px] px-3 sm:px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>সেভ as PNG</span>
+                  <span>সেভ PNG</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-4 py-2 bg-[#102B4E] hover:bg-[#173B6B] text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
+                  className="min-h-[38px] px-3 sm:px-4 py-2 bg-[#102B4E] hover:bg-[#173B6B] text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>প্রিন্ট / Save as PDF</span>
+                  <span>প্রিন্ট / PDF</span>
                 </button>
                 <button
                   type="button"
                   onClick={downloadPdfReportHtml}
-                  className="px-4 py-2 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
+                  className="min-h-[38px] px-3 sm:px-4 py-2 bg-[#C49336] hover:bg-[#D9B66F] text-[#090E1A] text-xs font-bold rounded-lg inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>ডাউনলোড (.html)</span>
@@ -6557,7 +6792,7 @@ gcloud run deploy rashid-tiles-platform \\
                 <button
                   type="button"
                   onClick={() => setPdfExportData(null)}
-                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
+                  className="min-h-[38px] px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
                 >
                   বন্ধ করুন
                 </button>

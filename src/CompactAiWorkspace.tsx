@@ -90,30 +90,31 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
 
   if (!open) {
     return (
-      <div className="no-print fixed bottom-20 lg:bottom-6 left-3 sm:left-auto sm:right-6 z-40 flex items-center gap-2">
+      <div className="no-print fixed bottom-[72px] sm:bottom-20 lg:bottom-6 right-3 left-auto sm:right-6 z-40 flex items-center gap-2">
         <button
           type="button"
           onClick={onToggleOpen}
-          className="min-h-[48px] px-3.5 py-2 rounded-2xl bg-[#0B1224]/95 hover:bg-[#121B30] backdrop-blur-xl border border-[#D6AE55]/60 text-white text-xs font-bold inline-flex items-center gap-2 shadow-[0_12px_36px_rgba(0,0,0,0.65)] transition-transform active:scale-95"
+          className="min-h-[44px] sm:min-h-[48px] px-3 sm:px-3.5 py-2 rounded-2xl bg-[#0B1224]/95 hover:bg-[#121B30] backdrop-blur-xl border border-[#D6AE55]/60 text-white text-xs font-bold inline-flex items-center gap-1.5 sm:gap-2 shadow-[0_12px_36px_rgba(0,0,0,0.65)] transition-transform active:scale-95"
         >
           <Sparkles className="w-4 h-4 text-[#D6AE55]" />
-          <span>AI ওয়ার্কস্পেস</span>
+          <span className="hidden sm:inline">AI ওয়ার্কস্পেস</span>
+          <span className="inline sm:hidden">AI</span>
           <ChevronUp className="w-4 h-4 text-[#A7B2C7]" />
         </button>
 
         <button
           type="button"
           onClick={onActivateLiveVoice}
-          aria-label="Open Rashid Apa Live Voice Mode"
-          className="min-h-[48px] pl-2.5 pr-4 py-2 rounded-2xl bg-gradient-to-r from-[#0C2444] via-[#0E3F5C] to-[#1B2B4B] hover:from-[#12325C] hover:to-[#243B64] text-white font-bold text-xs flex items-center gap-2.5 shadow-[0_14px_40px_rgba(56,189,248,0.35)] border border-[#D6AE55]/70 transition-transform active:scale-95"
+          aria-label="Open Ira Live Voice Mode"
+          className="min-h-[44px] sm:min-h-[48px] pl-2 pr-3.5 sm:pl-2.5 sm:pr-4 py-2 rounded-2xl bg-gradient-to-r from-[#0C2444] via-[#0E3F5C] to-[#1B2B4B] hover:from-[#12325C] hover:to-[#243B64] text-white font-bold text-xs flex items-center gap-2 shadow-[0_14px_40px_rgba(56,189,248,0.35)] border border-[#D6AE55]/70 transition-transform active:scale-95"
         >
-          <div className="relative w-8 h-8 rounded-full bg-gradient-to-tr from-[#38BDF8] via-[#10B981] to-[#D6AE55] p-[2px] flex items-center justify-center">
+          <div className="relative w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-[#38BDF8] via-[#10B981] to-[#D6AE55] p-[2px] flex items-center justify-center shrink-0">
             <div className="w-full h-full rounded-full bg-[#070E1C] flex items-center justify-center text-[#D6AE55]">
-              <LiveWaveIcon active={voiceLiveActive} className="w-4 h-4" />
+              <LiveWaveIcon active={voiceLiveActive} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
           <div className="text-left leading-tight">
-            <div className="text-[11px] font-bold text-white">নারগিস</div>
+            <div className="text-[11px] font-bold text-white">ইরা</div>
             <div className="text-[9px] text-[#D6AE55]">লাইভ ভয়েস</div>
           </div>
         </button>
@@ -149,7 +150,7 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
           <button
             type="button"
             onClick={onActivateLiveVoice}
-            title="নারগিস লাইভ ভয়েস"
+            title="ইরা লাইভ ভয়েস"
             className="min-h-[36px] px-2.5 rounded-xl bg-gradient-to-r from-sky-700 to-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 border border-sky-300/40"
           >
             <LiveWaveIcon active={voiceLiveActive} className="w-3.5 h-3.5 text-[#D6AE55]" />
@@ -186,7 +187,7 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
                 }`}
               >
                 <div className="font-semibold text-[10px] text-[#D6AE55] mb-0.5">
-                  {item.role === "user" ? "আপনি" : "নারগিস"}
+                  {item.role === "user" ? "আপনি" : "ইরা"}
                 </div>
                 <div className="leading-relaxed">{item.text}</div>
                 {item.actions && item.actions.length > 0 && (
@@ -309,7 +310,7 @@ export const CompactAiWorkspace: React.FC<CompactAiWorkspaceProps> = ({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="নারগিসকে নির্দেশ লিখুন..."
+          placeholder="ইরাকে নির্দেশ লিখুন..."
           className="flex-1 min-h-[42px] px-3 py-2 bg-[#0D1628] border border-white/15 rounded-xl text-xs text-white focus:border-[#D6AE55] focus:outline-none"
         />
         <button

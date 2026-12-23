@@ -34,7 +34,12 @@ export interface ErpModuleProps {
   currentUser: any;
   refreshData: () => Promise<void>;
   onNavigateTab: (tab: string) => void;
-  onOpenPdf: (section: string, title?: string, note?: string) => void;
+  onOpenPdf: (
+    section: string,
+    title?: string,
+    note?: string,
+    extra?: { kpis?: Array<{ label: string; value: string }>; columns?: string[]; rows?: string[][] }
+  ) => void;
   onActivateVoice: () => void;
   onSelectEmpForId?: (emp: any) => void;
   uiDirective?: UiDirective | null;
@@ -496,7 +501,7 @@ export function DashboardOverviewPanel({
               onClick={onActivateVoice}
               className="min-h-[44px] px-4 py-2 bg-[#121B30] hover:bg-[#192644] border border-sky-400/40 text-white text-xs font-semibold rounded-xl"
             >
-              নারগিসকে জিজ্ঞাসা করুন
+              ইরাকে জিজ্ঞাসা করুন
             </button>
           </div>
         </div>

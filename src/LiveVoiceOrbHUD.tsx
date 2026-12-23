@@ -16,7 +16,16 @@ export interface VoiceMessageItem {
 export interface LiveUiAction {
   dbUpdated?: boolean;
   activeTabTarget?: string | null;
-  pdfExportRequest?: { section: string; title?: string; summaryNote?: string; autoDispatch?: boolean; channel?: "both" | "telegram" | "email" } | null;
+  pdfExportRequest?: {
+    section: string;
+    title?: string;
+    summaryNote?: string;
+    autoDispatch?: boolean;
+    channel?: "both" | "telegram" | "email";
+    customKpis?: Array<{ label: string; value: string }>;
+    customColumns?: string[];
+    customRows?: string[][];
+  } | null;
   actionsExecuted?: string[];
   uiDirective?: Omit<UiDirective, "nonce"> | null;
   executionSteps?: ExecutionStepItem[];
@@ -44,7 +53,12 @@ interface LiveVoiceOrbHUDProps {
   fallbackSpeaking: boolean;
   muted: boolean;
   onToggleMute: () => void;
-  onOpenPdfExport?: (section: string, title?: string, summaryNote?: string) => void;
+  onOpenPdfExport?: (
+    section: string,
+    title?: string,
+    summaryNote?: string,
+    extra?: { kpis?: Array<{ label: string; value: string }>; columns?: string[]; rows?: string[][] }
+  ) => void;
 }
 
 /**
@@ -476,7 +490,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
     const startMicStream = async (ws: WebSocket) => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) {
-          setStatusNotice("এই ব্রাউজারে মাইক্রোফোন অ্যাক্সেস নেই — নিচে লিখে নারগিসের সাথে কথা বলুন।");
+          setStatusNotice("এই ব্রাউজারে মাইক্রোফোন অ্যাক্সেস নেই — নিচে লিখে ইরার সাথে কথা বলুন।");
           return;
         }
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -532,7 +546,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
         };
       } catch {
         if (!cancelled) {
-          setStatusNotice("অডিও পারমিশন দেওয়া হয়নি — নিচে লিখে নারগিসকে বলুন (উত্তর ফিমেল ভয়েসে আসবে)।");
+          setStatusNotice("অডিও পারমিশন দেওয়া হয়নি — নিচে লিখে ইরাকে বলুন (উত্তর ফিমেল ভয়েসে আসবে)।");
         }
       }
     };
@@ -989,7 +1003,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
   }, [open, fallbackSpeaking, fallbackThinking]);
 
   const handleOrbTap = () => {
-    // If Rashid Apa is speaking, tapping the orb interrupts playback cleanly (like Gemini Live)
+    // If Ira is speaking, tapping the orb interrupts playback cleanly (like Gemini Live)
     if (liveStatus === "speaking" || activeSourcesRef.current.size > 0 || fallbackSpeaking) {
       stopQueuedPlayback();
       window.speechSynthesis?.cancel?.();
@@ -1022,9 +1036,9 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
   const displayStatusText = fallbackThinking
     ? "নির্দেশ কার্যকর হচ্ছে..."
     : liveStatus === "connecting"
-    ? "নারগিসের সাথে সংযোগ হচ্ছে..."
+    ? "ইরার সাথে সংযোগ হচ্ছে..."
     : liveStatus === "speaking" || fallbackSpeaking
-    ? "নারগিস কথা বলছেন — চাইলে মাঝেই কথা বলতে পারেন"
+    ? "ইরা কথা বলছেন — চাইলে মাঝেই কথা বলতে পারেন"
     : micPaused
     ? "কথা বলা সাময়িক বিরতি — আবার শুরু করতে অর্ব ট্যাপ করুন"
     : liveStatus === "fallback"
@@ -1032,18 +1046,18 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
     : "লাইভ শুনছেন... স্বাভাবিকভাবে বাংলায় কথা বলুন";
 
   return (
-    <div className="no-print fixed inset-0 md:inset-auto md:bottom-6 md:right-6 z-50 md:w-[440px] md:h-[640px] w-full h-full bg-[#060B16]/98 md:bg-[#060B16]/95 backdrop-blur-2xl md:border md:border-[#D9B66F]/55 md:rounded-3xl shadow-[0_32px_95px_rgba(0,0,0,0.88)] flex flex-col overflow-hidden">
+    <div className="no-print fixed inset-0 md:inset-auto md:bottom-6 md:right-6 z-50 md:w-[440px] md:h-[640px] w-full h-[100dvh] bg-[#060B16]/98 md:bg-[#060B16]/95 backdrop-blur-2xl md:border md:border-[#D9B66F]/55 md:rounded-3xl shadow-[0_32px_95px_rgba(0,0,0,0.88)] flex flex-col overflow-hidden">
       {/* Top Bar */}
-      <div className="px-5 py-4 bg-gradient-to-r from-[#0C1D3A] via-[#0B1528] to-[#070E1C] border-b border-white/10 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#38BDF8] via-[#10B981] to-[#D9B66F] p-[2px] shadow-md">
+      <div className="pt-safe px-3 sm:px-5 py-3 bg-gradient-to-r from-[#0C1D3A] via-[#0B1528] to-[#070E1C] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-[#38BDF8] via-[#10B981] to-[#D9B66F] p-[2px] shadow-md shrink-0">
             <div className="w-full h-full rounded-full bg-[#070E1C] flex items-center justify-center text-[#D9B66F]">
               <LiveWaveIcon active={liveStatus === "listening" || liveStatus === "speaking"} className="w-4 h-4" />
             </div>
           </div>
-          <div>
-            <div className="text-sm font-bold text-white tracking-wide">নারগিস · লাইভ ভয়েস</div>
-            <div className="text-[11px] text-[#D9B66F]">
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-white tracking-wide truncate">ইরা · লাইভ ভয়েস</div>
+            <div className="text-[11px] text-[#D9B66F] truncate">
               {liveStatus === "speaking" || fallbackSpeaking
                 ? "মিষ্টি নারী কণ্ঠে উত্তর দিচ্ছেন"
                 : micPaused
@@ -1052,13 +1066,13 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {onOpenPdfExport && (
             <button
               type="button"
               onClick={() => onOpenPdfExport(activeTab === "overview" ? "reports" : activeTab)}
               title="বর্তমান কাজের রিপোর্ট / পেজ PDF হিসেবে এক্সপোর্ট করুন"
-              className="px-2.5 py-1.5 rounded-xl bg-[#D9B66F]/20 hover:bg-[#D9B66F]/35 border border-[#D9B66F]/50 text-[#D9B66F] text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
+              className="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-[#D9B66F]/20 hover:bg-[#D9B66F]/35 border border-[#D9B66F]/50 text-[#D9B66F] text-[10px] font-bold inline-flex items-center gap-1 transition-colors"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>PDF</span>
@@ -1068,7 +1082,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
             type="button"
             onClick={onToggleMute}
             title={muted ? "শব্দ চালু করুন" : "মিউট করুন"}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
           >
             {muted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-[#D9B66F]" />}
           </button>
@@ -1076,7 +1090,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Live Voice"
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1084,16 +1098,16 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
       </div>
 
       {/* Interactive Gemini/ChatGPT-Style Fluid Voice Orb Stage */}
-      <div className="pt-4 pb-3 px-4 bg-gradient-to-b from-[#091224] via-[#060B16] to-[#050912] flex flex-col items-center justify-center border-b border-white/10">
+      <div className="pt-2 pb-2 sm:pt-4 sm:pb-3 px-4 bg-gradient-to-b from-[#091224] via-[#060B16] to-[#050912] flex flex-col items-center justify-center border-b border-white/10 shrink-0">
         <button
           type="button"
           onClick={handleOrbTap}
           title="কথা থামাতে বা বিরতি দিতে ট্যাপ করুন"
           className="relative group focus:outline-none cursor-pointer transition-transform active:scale-95"
         >
-          <canvas ref={canvasRef} className="w-[210px] h-[210px] block" />
+          <canvas ref={canvasRef} className="w-[164px] h-[164px] sm:w-[200px] sm:h-[200px] block" />
         </button>
-        <div className="mt-1 text-center px-4">
+        <div className="mt-0.5 text-center px-2">
           <div className="text-xs font-medium text-slate-200">{displayStatusText}</div>
           {(liveUserDraft || liveAssistantDraft) && (
             <div className="mt-1.5 text-xs text-[#D9B66F] italic max-w-sm line-clamp-2">
@@ -1171,22 +1185,29 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
 
       {/* On-Screen Direct PDF Export Bar (Available Anytime While Talking) */}
       {onOpenPdfExport && (
-        <div className="px-3.5 py-2 bg-[#0A1428] border-t border-[#D9B66F]/25 flex items-center gap-1.5 overflow-x-auto">
+        <div className="px-3.5 py-2 bg-[#0A1428] border-t border-[#D9B66F]/25 flex items-center gap-1.5 overflow-x-auto shrink-0">
           <span className="text-[10px] font-bold text-[#D9B66F] shrink-0 flex items-center gap-1">
             <FileText className="w-3 h-3" />
             <span>PDF এক্সপোর্ট:</span>
           </span>
           {[
-            { sec: "reports", label: "দৈনিক কাজের রিপোর্ট" },
-            { sec: "projects", label: "প্রজেক্ট সামারি" },
-            { sec: "priority_alerts", label: "অগ্রাধিকার সতর্কতা" },
+            { sec: "reports", label: "দৈনিক রিপোর্ট" },
             { sec: "accounts", label: "হিসাব লেজার" },
+            { sec: "invoices", label: "ইনভয়েস ও বকেয়া" },
+            { sec: "quotations", label: "কোটেশন" },
+            { sec: "payroll", label: "পে-রোল" },
+            { sec: "projects", label: "প্রজেক্ট" },
+            { sec: "inventory", label: "ইনভেন্টরি" },
+            { sec: "priority_alerts", label: "সতর্কতা" },
+            { sec: "mp_bookings", label: "বুকিং ও কমিশন" },
+            { sec: "mp_referrals", label: "রেফারেল" },
+            { sec: "mp_technicians", label: "টেকনিশিয়ান" },
           ].map((item) => (
             <button
               key={item.sec}
               type="button"
               onClick={() => onOpenPdfExport(item.sec)}
-              className="shrink-0 text-[10px] px-2.5 py-1 rounded-lg bg-[#121F3B] hover:bg-[#192B52] border border-[#D9B66F]/40 text-amber-100 font-semibold transition-colors"
+              className="shrink-0 min-h-[30px] text-[10px] px-2.5 py-1 rounded-lg bg-[#121F3B] hover:bg-[#192B52] border border-[#D9B66F]/40 text-amber-100 font-semibold transition-colors"
             >
               📄 {item.label}
             </button>
@@ -1195,19 +1216,20 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
       )}
 
       {/* Quick Tap Suggestions */}
-      <div className="px-4 py-2 bg-[#070E1C] border-t border-white/10 flex flex-wrap gap-1.5">
+      <div className="px-3.5 py-2 bg-[#070E1C] border-t border-white/10 flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 shrink-0">
         {[
           "আজকের কাজের রিপোর্ট তৈরি করো",
+          "হিসাব লেজারের PDF এক্সপোর্ট করো",
           "আজকের রিপোর্ট টেলিগ্রাম ও ইমেইলে পাঠাও",
           "অগ্রাধিকার সতর্কতা টেলিগ্রামে দাও",
-          "এই পেজটা PDF এক্সপোর্ট করো",
+          "ইনভয়েস বকেয়ার PDF দাও",
           "চলমান প্রজেক্ট দেখাও",
         ].map((cmd) => (
           <button
             key={cmd}
             type="button"
             onClick={() => void handleSendText(cmd)}
-            className="text-[10px] px-2.5 py-1 rounded-full bg-[#102B4E]/80 hover:bg-[#173B6B] border border-white/10 text-slate-200 transition-colors"
+            className="shrink-0 text-[10px] px-2.5 py-1.5 rounded-full bg-[#102B4E]/80 hover:bg-[#173B6B] border border-white/10 text-slate-200 transition-colors"
           >
             {cmd}
           </button>
@@ -1215,7 +1237,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
       </div>
 
       {pendingVoiceImageUrl && (
-        <div className="mx-3 mt-2 p-2 rounded-xl bg-[#102B4E] border border-[#D9B66F]/60 flex items-center justify-between gap-2 text-xs">
+        <div className="mx-3 mt-2 p-2 rounded-xl bg-[#102B4E] border border-[#D9B66F]/60 flex items-center justify-between gap-2 text-xs shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <img src={pendingVoiceImageUrl} alt="Attached" className="w-9 h-7 object-cover rounded border border-[#C49336]" />
             <span className="text-[#D9B66F] font-semibold truncate">ছবি সংযুক্ত — বলুন কোথায় দেবো</span>
@@ -1227,7 +1249,7 @@ export const LiveVoiceOrbHUD: React.FC<LiveVoiceOrbHUDProps> = ({
       )}
 
       {/* Gemini/ChatGPT Bottom Controls — Zero Mic Icons */}
-      <div className="p-3.5 border-t border-white/10 bg-[#060B16] space-y-2.5">
+      <div className="p-3 sm:p-3.5 pb-safe border-t border-white/10 bg-[#060B16] space-y-2.5 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
